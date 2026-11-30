@@ -2,18 +2,21 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Generated from the packaged template on every upgrade and setup:
-// local edits to this file are overwritten.
+// Generated from the packaged template by carbonio-files-setup and, in the sidecar image,
+// at container start: local edits to this file are overwritten.
 // To change the values, set them in /etc/zextras/service-discover/carbonio-files.env
-// (KEY=value lines; keys and defaults are printed at the end of carbonio-files-setup),
-// then run carbonio-files-setup.
+// (KEY=value lines; in the sidecar image, container environment variables).
+// Invalid values fall back to the defaults printed at the end of carbonio-files-setup.
 
+{{ $duration := "^([0-9]+(ns|us|ms|s|m|h))+$" -}}
+{{ $check_timeout := "1s" }}{{ if env "CHECK_TIMEOUT" | regexMatch $duration }}{{ $check_timeout = env "CHECK_TIMEOUT" }}{{ end -}}
+{{ $check_interval := "5s" }}{{ if env "CHECK_INTERVAL" | regexMatch $duration }}{{ $check_interval = env "CHECK_INTERVAL" }}{{ end -}}
 services {
   check {
     http     = "http://127.78.0.2:10000/q/health/live"
     method   = "GET"
-    timeout  = "{{ or (env "CHECK_TIMEOUT") "1s" }}"
-    interval = "{{ or (env "CHECK_INTERVAL") "5s" }}"
+    timeout  = "{{ $check_timeout }}"
+    interval = "{{ $check_interval }}"
   }
   meta = {
     prom_port = "21500"
