@@ -41,6 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
   <properties>
     <!-- Maven CI Friendly properties -->
     <revision>3.0.14</revision>
+    <changelist>-1</changelist>
 
     <carbonio-quarkus-extensions.version>1.17.0</carbonio-quarkus-extensions.version>
     <!-- P6e: user-management REST client SDK (UserRepositoryImpl co-requisite). Replaces the
@@ -97,24 +98,6 @@ SPDX-License-Identifier: AGPL-3.0-only
       </plugin>
     </plugins>
   </build>
-
-  <profiles>
-    <profile>
-      <id>dev</id>
-      <activation>
-        <activeByDefault>true</activeByDefault>
-      </activation>
-      <properties>
-        <changelist>-SNAPSHOT</changelist>
-      </properties>
-    </profile>
-    <profile>
-      <id>prod</id>
-      <properties>
-        <changelist></changelist>
-      </properties>
-    </profile>
-  </profiles>
 
   <repositories>
     <repository>
