@@ -5,6 +5,7 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.config.FilesServiceConfig.NetworkingConfig;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService;
 import com.zextras.carbonio.user_management.sdk.rest.ApiClient;
 import com.zextras.carbonio.user_management.sdk.rest.api.UserResourceApi;
@@ -44,11 +45,11 @@ public class UserManagementClientProducer {
   public UserResourceApi produceUserResourceApi() {
     String host =
         networkingConfig
-            .get(Constants.Config.UserManagement.HOST_PROPERTY)
+            .get(NetworkingConfig.USER_MANAGEMENT_HOST)
             .orElse(Constants.Config.UserManagement.DEFAULT_HOST);
     String port =
         networkingConfig
-            .get(Constants.Config.UserManagement.PORT_PROPERTY)
+            .get(NetworkingConfig.USER_MANAGEMENT_PORT)
             .orElse(String.valueOf(Constants.Config.UserManagement.DEFAULT_PORT));
 
     String userManagementUrl =

@@ -5,6 +5,7 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.config.FilesServiceConfig.NetworkingConfig;
 import com.zextras.carbonio.preview.sdk.PreviewClient;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -38,11 +39,11 @@ public class PreviewClientProducer {
   public PreviewClient producePreviewClient() {
     String host =
         networkingConfig
-            .get(Constants.Config.Preview.HOST_PROPERTY)
+            .get(NetworkingConfig.PREVIEW_HOST)
             .orElse(Constants.Config.Preview.DEFAULT_HOST);
     String port =
         networkingConfig
-            .get(Constants.Config.Preview.PORT_PROPERTY)
+            .get(NetworkingConfig.PREVIEW_PORT)
             .orElse(String.valueOf(Constants.Config.Preview.DEFAULT_PORT));
 
     String previewUrl =

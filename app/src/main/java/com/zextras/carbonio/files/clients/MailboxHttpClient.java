@@ -5,6 +5,7 @@
 package com.zextras.carbonio.files.clients;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.config.FilesServiceConfig.NetworkingConfig;
 import com.zextras.carbonio.files.exceptions.DependencyException;
 import com.zextras.carbonio.files.exceptions.RequestEntityTooLargeException;
 import com.zextras.carbonio.files.utilities.ContentDispositionUtils;
@@ -50,11 +51,11 @@ public class MailboxHttpClient {
   public MailboxHttpClient(NetworkingConfigService networkingConfig) {
     String host =
         networkingConfig
-            .get(Constants.Config.Mailbox.HOST_PROPERTY)
+            .get(NetworkingConfig.MAILBOX_HOST)
             .orElse(Constants.Config.Mailbox.DEFAULT_HOST);
     String port =
         networkingConfig
-            .get(Constants.Config.Mailbox.PORT_PROPERTY)
+            .get(NetworkingConfig.MAILBOX_PORT)
             .orElse(String.valueOf(Constants.Config.Mailbox.DEFAULT_PORT));
     this.mailboxUrl =
         String.format("%s://%s:%s/", Constants.Config.Mailbox.DEFAULT_PROTOCOL, host, port);

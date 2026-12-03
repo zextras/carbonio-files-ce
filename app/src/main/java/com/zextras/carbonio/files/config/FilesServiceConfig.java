@@ -42,6 +42,36 @@ public final class FilesServiceConfig implements CarbonioServiceConfig {
     @ConfigKey(description = "Port of the carbonio-storages upstream (blob store)")
     public static final String STORAGES_PORT = "carbonio.storages.port";
 
+    @ConfigKey(description = "Host of the carbonio-user-management upstream (sidecar)")
+    public static final String USER_MANAGEMENT_HOST = "carbonio.user-management.host";
+
+    @ConfigKey(description = "Port of the carbonio-user-management upstream (sidecar)")
+    public static final String USER_MANAGEMENT_PORT = "carbonio.user-management.port";
+
+    @ConfigKey(description = "Host of the carbonio-preview upstream (sidecar)")
+    public static final String PREVIEW_HOST = "carbonio.preview.host";
+
+    @ConfigKey(description = "Port of the carbonio-preview upstream (sidecar)")
+    public static final String PREVIEW_PORT = "carbonio.preview.port";
+
+    @ConfigKey(description = "Host of the carbonio-mailbox upstream (sidecar)")
+    public static final String MAILBOX_HOST = "carbonio.mailbox.host";
+
+    @ConfigKey(description = "Port of the carbonio-mailbox upstream (sidecar)")
+    public static final String MAILBOX_PORT = "carbonio.mailbox.port";
+
+    @ConfigKey(description = "Host of the carbonio-docs-connector upstream (sidecar)")
+    public static final String DOCS_CONNECTOR_HOST = "carbonio.docs-connector.host";
+
+    @ConfigKey(description = "Port of the carbonio-docs-connector upstream (sidecar)")
+    public static final String DOCS_CONNECTOR_PORT = "carbonio.docs-connector.port";
+
+    @ConfigKey(description = "Host of the carbonio-message-broker upstream (sidecar)")
+    public static final String MESSAGE_BROKER_HOST = "carbonio.message-broker.host";
+
+    @ConfigKey(description = "Port of the carbonio-message-broker upstream (sidecar)")
+    public static final String MESSAGE_BROKER_PORT = "carbonio.message-broker.port";
+
     // NOTE: legacy FilesConfig.areNotificationsEnabled() read this from a Properties object
     // populated ONLY from /etc/carbonio/files/config.properties + System properties (never from
     // Consul KV), so it belongs to the file/ENV/-D chain (NetworkingConfig), not to the Consul-KV
