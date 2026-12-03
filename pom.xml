@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
   <parent>
     <groupId>com.zextras.carbonio.quarkus</groupId>
     <artifactId>carbonio-quarkus-extensions-parent</artifactId>
-    <version>1.17.0</version>
+    <version>1.17.1-306.8fda03b1-SNAPSHOT</version>
     <relativePath/>
   </parent>
 
@@ -40,9 +40,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
   <properties>
     <!-- Maven CI Friendly properties -->
-    <revision>3.0.12</revision>
+    <revision>3.0.14</revision>
 
-    <carbonio-quarkus-extensions.version>1.17.1-202.456f81ae-SNAPSHOT</carbonio-quarkus-extensions.version>
+    <carbonio-quarkus-extensions.version>1.17.1-306.8fda03b1-SNAPSHOT</carbonio-quarkus-extensions.version>
     <!-- P6e: user-management REST client SDK (UserRepositoryImpl co-requisite). Replaces the
          retired carbonio-user-management-grpc-sdk now that files-ce is 100% gRPC-free. -->
     <carbonio-user-management-rest-sdk.version>1.4.5-1</carbonio-user-management-rest-sdk.version>

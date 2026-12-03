@@ -38,6 +38,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.jboss.resteasy.reactive.server.Cancellable;
@@ -66,6 +67,9 @@ import org.jboss.resteasy.reactive.server.Cancellable;
 @ApplicationScoped
 // Not cancelled on disconnect: the transfer must finish to close its stream and request context.
 @Cancellable(false)
+@APIResponses({
+  @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
+})
 public class InternalBlobResource {
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -89,12 +93,25 @@ public class InternalBlobResource {
   @Path("/accounts/{userId}/upload")
   @Consumes(MediaType.WILDCARD)
   @Produces(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(
+        responseCode = "200",
+        description = "Success",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = UploadVersionResponse.class))),
+    @APIResponse(responseCode = "400", description = "Missing or malformed input"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible")
+  })
   public Uni<Response> upload(
       @PathParam("userId") String userId,
-      @HeaderParam(Headers.UPLOAD_FILENAME) String encodedFilename,
-      @HeaderParam(Headers.UPLOAD_DESCRIPTION) String description,
-      @HeaderParam(Headers.UPLOAD_PARENT_ID) String parentId,
-      @HeaderParam(HttpHeaders.CONTENT_LENGTH) Long contentLength,
+      @HeaderParam(Headers.UPLOAD_FILENAME) @Parameter(required = true) String encodedFilename,
+      @HeaderParam(Headers.UPLOAD_DESCRIPTION) @Parameter(required = false) String description,
+      @HeaderParam(Headers.UPLOAD_PARENT_ID) @Parameter(required = false) String parentId,
+      @HeaderParam(HttpHeaders.CONTENT_LENGTH) @Parameter(required = false) Long contentLength,
       InputStream body) {
 
     // Offloaded to the transfer pool exactly like BlobResource's uploads: the whole upload
@@ -110,12 +127,28 @@ public class InternalBlobResource {
   @Path("/accounts/{userId}/upload-version")
   @Consumes(MediaType.WILDCARD)
   @Produces(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(
+        responseCode = "200",
+        description = "Success",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = UploadVersionResponse.class))),
+    @APIResponse(responseCode = "400", description = "Missing or malformed input"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(responseCode = "405", description = "Maximum number of file versions reached"),
+    @APIResponse(responseCode = "423", description = "Overwrite of the node already in progress")
+  })
   public Uni<Response> uploadVersion(
       @PathParam("userId") String userId,
-      @HeaderParam(Headers.UPLOAD_NODE_ID) String nodeId,
-      @HeaderParam(Headers.UPLOAD_FILENAME) String encodedFilename,
-      @HeaderParam(Headers.UPLOAD_OVERWRITE_VERSION) String overwriteHeader,
-      @HeaderParam(HttpHeaders.CONTENT_LENGTH) Long contentLength,
+      @HeaderParam(Headers.UPLOAD_NODE_ID) @Parameter(required = true) String nodeId,
+      @HeaderParam(Headers.UPLOAD_FILENAME) @Parameter(required = true) String encodedFilename,
+      @HeaderParam(Headers.UPLOAD_OVERWRITE_VERSION) @Parameter(required = false)
+          String overwriteHeader,
+      @HeaderParam(HttpHeaders.CONTENT_LENGTH) @Parameter(required = false) Long contentLength,
       InputStream body) {
 
     return Uni.createFrom()
@@ -195,7 +228,10 @@ public class InternalBlobResource {
             @Content(
                 mediaType = "application/octet-stream",
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
-    @APIResponse(responseCode = "404", description = "Node not found or not accessible")
+    @APIResponse(responseCode = "404", description = "Node not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit")
   })
   public Uni<Void> download(
       @PathParam("userId") String userId,
@@ -215,7 +251,10 @@ public class InternalBlobResource {
             @Content(
                 mediaType = "application/octet-stream",
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
-    @APIResponse(responseCode = "404", description = "Node not found or not accessible")
+    @APIResponse(responseCode = "404", description = "Node not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit")
   })
   public Uni<Void> downloadVersion(
       @PathParam("userId") String userId,

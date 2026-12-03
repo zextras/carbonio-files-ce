@@ -41,6 +41,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.jboss.resteasy.reactive.server.Cancellable;
@@ -91,7 +92,8 @@ public class PublicBlobResource {
     @APIResponse(
         responseCode = "307",
         description = "Redirect to the access-code page (access-code-protected link)"),
-    @APIResponse(responseCode = "404", description = "Link or node not found")
+    @APIResponse(responseCode = "404", description = "Link or node not found"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadByPublicLink(
       @PathParam("publicLinkId") String publicLinkId, @Context HttpServerResponse resp) {
@@ -112,7 +114,8 @@ public class PublicBlobResource {
     @APIResponse(
         responseCode = "307",
         description = "Redirect to the access-code page (access-code-protected link)"),
-    @APIResponse(responseCode = "404", description = "Link or node not found")
+    @APIResponse(responseCode = "404", description = "Link or node not found"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadViaPublicLink(
       @PathParam("publicLinkId") String publicLinkId, @Context HttpServerResponse resp) {
@@ -161,12 +164,13 @@ public class PublicBlobResource {
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
     @APIResponse(
         responseCode = "404",
-        description = "Node not found or not accessible via the link")
+        description = "Node not found or not accessible via the link"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadPublicFile(
       @PathParam("nodeId") String nodeId,
-      @QueryParam("node_link_id") String nodeLinkId,
-      @QueryParam("access_code") String accessCode,
+      @QueryParam("node_link_id") @Parameter(required = true) String nodeLinkId,
+      @QueryParam("access_code") @Parameter(required = false) String accessCode,
       @Context HttpServerResponse resp) {
 
     BlobResponse blob =
@@ -183,11 +187,20 @@ public class PublicBlobResource {
   @GET
   @Path("/public/download/{nodeId}/check")
   @Blocking
+  @APIResponses({
+    @APIResponse(responseCode = "204", description = "Success, no content"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit")
+  })
   public Response checkDownloadPublicFile(
       @Context UriInfo uriInfo,
       @PathParam("nodeId") String nodeId,
-      @QueryParam("node_link_id") String nodeLinkId,
-      @QueryParam("access_code") String accessCode) {
+      @QueryParam("node_link_id") @Parameter(required = true) String nodeLinkId,
+      @QueryParam("access_code") @Parameter(required = false) String accessCode) {
 
     requireNodeLinkIdFirst(uriInfo);
 
@@ -213,7 +226,12 @@ public class PublicBlobResource {
                 mediaType = "application/zip",
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
     @APIResponse(responseCode = "400", description = "Missing or malformed parameters"),
-    @APIResponse(responseCode = "404", description = "Nodes not accessible via the link")
+    @APIResponse(responseCode = "404", description = "Nodes not accessible via the link"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "415", description = "Unsupported media type"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadPublicMultiple(
       InputStream requestBody, @Context HttpServerResponse resp) {
@@ -245,6 +263,17 @@ public class PublicBlobResource {
   @Path("/public/download-multiple/check")
   @Blocking
   @Consumes(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(responseCode = "204", description = "Success, no content"),
+    @APIResponse(responseCode = "400", description = "Missing or malformed input"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "415", description = "Unsupported media type")
+  })
   public Response checkDownloadPublicMultiple(InputStream requestBody) throws BadRequestException {
     // See downloadPublicMultiple's comment: bounded raw-InputStream read (legacy 1MB cap), in
     // place of trusting Content-Length.

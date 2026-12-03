@@ -12,7 +12,6 @@ import com.zextras.carbonio.files.dal.dao.ebean.FileVersion;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.dal.repositories.interfaces.FileVersionRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
-import com.zextras.carbonio.files.exceptions.BadRequestException;
 import com.zextras.carbonio.files.rest.services.PreviewService;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
 import com.zextras.carbonio.files.rest.types.PreviewQueryParameters;
@@ -31,7 +30,6 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.Response;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
@@ -42,6 +40,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.jboss.resteasy.reactive.server.Cancellable;
@@ -67,6 +66,13 @@ import org.slf4j.LoggerFactory;
 @ApplicationScoped
 // Not cancelled on disconnect: the transfer must finish to close its stream and request context.
 @Cancellable(false)
+@APIResponses({
+  @APIResponse(responseCode = "401", description = "Missing or invalid authentication cookie"),
+  @APIResponse(
+      responseCode = "403",
+      description = "User not allowed (inactive, guest or feature disabled)"),
+  @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
+})
 public class PreviewResource {
 
   private static final Logger logger = LoggerFactory.getLogger(PreviewResource.class);
@@ -129,18 +135,18 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> previewImage(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
       @PathParam("area") String area,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -188,18 +194,18 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> thumbnailImage(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
       @PathParam("area") String area,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -249,17 +255,17 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> previewPdf(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -306,18 +312,18 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> thumbnailPdf(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
       @PathParam("area") String area,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -367,17 +373,17 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> previewDocument(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -427,18 +433,18 @@ public class PreviewResource {
     @APIResponse(responseCode = "404", description = "Node not found or not accessible")
   })
   public Uni<Void> thumbnailDocument(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @Context HttpHeaders httpHeaders,
       @PathParam("nodeId") String nodeId,
       @PathParam("area") String area,
-      @QueryParam("quality") String quality,
-      @QueryParam("output_format") String outputFormat,
-      @QueryParam("crop") Boolean crop,
-      @QueryParam("shape") String shape,
-      @QueryParam("first_page") Integer firstPage,
-      @QueryParam("last_page") Integer lastPage,
-      @QueryParam("version") String version,
+      @QueryParam("quality") @Parameter(required = false) String quality,
+      @QueryParam("output_format") @Parameter(required = false) String outputFormat,
+      @QueryParam("crop") @Parameter(required = false) Boolean crop,
+      @QueryParam("shape") @Parameter(required = false) String shape,
+      @QueryParam("first_page") @Parameter(required = false) Integer firstPage,
+      @QueryParam("last_page") @Parameter(required = false) Integer lastPage,
+      @QueryParam("version") @Parameter(required = false) String version,
       @Context HttpServerResponse resp) {
     String ifNoneMatch = httpHeaders.getHeaderString(HttpHeaders.IF_NONE_MATCH);
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
@@ -471,35 +477,6 @@ public class PreviewResource {
             .getOrElseThrow(this::collapseToNotFound);
 
     return streamPreview(resp, blob, fileDigestWithLanguage);
-  }
-
-  // ---------------------------------------------------------------------------- unmatched (400)
-
-  /**
-   * Legacy parity: the legacy Netty routing captured ANY sub-path under {@code /preview/} (see
-   * {@code Constants.API.Endpoints#PREVIEW}, {@code SERVICE + "preview/(.*)"}) and handed it to
-   * {@code PreviewController}, which fell back to a generic {@code BadRequestException} (→ 400)
-   * whenever none of the 6 image/pdf/document sub-patterns matched it. JAX-RS routing has no such
-   * catch-all: an unmatched {@code /preview/**} sub-path would otherwise 404 straight out of the
-   * router, never reaching {@link BlobExceptionMapper}. This wildcard template is strictly LESS
-   * specific (fewer literal characters) than every {@code image/pdf/document} template above, so
-   * per the JAX-RS matching algorithm it is only ever selected once none of them match the path.
-   *
-   * <p>Legacy parity (restored): {@code HttpRoutingHandler#channelRead0} placed {@code
-   * auth-handler} before {@code preview-handler} for the WHOLE {@code /preview/**} family (lines
-   * ~179-186), so even a request that falls through to this generic 400 was authenticated FIRST.
-   * This was the only method in the class that never called {@link BlobAuthenticator#requireUser},
-   * so an unauthenticated request reached the 400 without ever being challenged — restored below.
-   */
-  @GET
-  @Path("/{unmatched: .*}")
-  public Response unmatchedPreviewPath(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
-      @PathParam("unmatched") String unmatched)
-      throws BadRequestException {
-    authenticator.requireUser(cookieHeader, zmToken);
-    throw new BadRequestException();
   }
 
   // --------------------------------------------------------------------------------------- shared

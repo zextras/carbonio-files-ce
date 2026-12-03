@@ -4,6 +4,9 @@
 
 package com.zextras.carbonio.files.graphql.api;
 
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.ACCOUNT_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.UNAUTHENTICATED;
+
 import com.zextras.carbonio.files.dal.dao.UserInfo;
 import com.zextras.carbonio.files.dal.repositories.interfaces.UserRepository;
 import com.zextras.carbonio.files.graphql.auth.AuthenticatedUserProducer;
@@ -18,6 +21,7 @@ import com.zextras.carbonio.files.graphql.model.UserModel;
 import com.zextras.carbonio.files.graphql.support.RequestUserCache;
 import com.zextras.carbonio.files.graphql.support.RequestedNodeUsers;
 import com.zextras.carbonio.files.graphql.validation.GraphQLInputValidator;
+import com.zextras.carbonio.quarkus.extensions.graphql.GraphqlErrors;
 import graphql.schema.DataFetchingEnvironment;
 import io.quarkus.security.Authenticated;
 import io.smallrye.graphql.api.Context;
@@ -55,17 +59,20 @@ public class UserApi {
 
   // ─── Batch @Source resolvers — Node.creator / owner / last_editor ─────────────
 
+  @GraphqlErrors({ACCOUNT_NOT_FOUND})
   @Name(RequestedNodeUsers.CREATOR)
   @NonNull
   public List<UserModel> creators(@Source List<NodeModel> nodes) {
     return resolveNodeUsers(nodes, RequestedNodeUsers.CREATOR);
   }
 
+  @GraphqlErrors({ACCOUNT_NOT_FOUND})
   @Name(RequestedNodeUsers.OWNER)
   public List<UserModel> owners(@Source List<NodeModel> nodes) {
     return resolveNodeUsers(nodes, RequestedNodeUsers.OWNER);
   }
 
+  @GraphqlErrors({ACCOUNT_NOT_FOUND})
   @Name(RequestedNodeUsers.LAST_EDITOR)
   public List<UserModel> lastEditors(@Source List<NodeModel> nodes) {
     return resolveNodeUsers(nodes, RequestedNodeUsers.LAST_EDITOR);
@@ -133,6 +140,7 @@ public class UserApi {
 
   // Batched to coalesce per-share target lookups into one user-management call per request,
   // restoring the pre-Quarkus USER_BATCH_LOADER coalescing (renders the same schema field).
+  @GraphqlErrors({ACCOUNT_NOT_FOUND})
   @Name("share_target")
   public List<SharedTarget> shareTargets(@Source List<ShareModel> shares) {
     return resolveEach(
@@ -151,6 +159,7 @@ public class UserApi {
   }
 
   @Query("getUserById")
+  @GraphqlErrors({UNAUTHENTICATED, ACCOUNT_NOT_FOUND})
   public UserModel getUserById(@Name("user_id") @Id @NonNull String userId)
       throws FilesGraphQLException {
     return userRepository
@@ -160,6 +169,7 @@ public class UserApi {
   }
 
   @Query("getAccountByEmail")
+  @GraphqlErrors({UNAUTHENTICATED, ACCOUNT_NOT_FOUND})
   public Account getAccountByEmail(@Name("email") @NonNull String email)
       throws FilesGraphQLException {
     validator.checkEmail(email).validate();
@@ -170,6 +180,7 @@ public class UserApi {
   }
 
   @Query("getAccountsByEmail")
+  @GraphqlErrors({UNAUTHENTICATED, ACCOUNT_NOT_FOUND})
   public @NonNull List<Account> getAccountsByEmail(
       @Name("emails") @NonNull List<@NonNull String> emails) throws FilesGraphQLException {
     validator.checkEmails(emails).validate();

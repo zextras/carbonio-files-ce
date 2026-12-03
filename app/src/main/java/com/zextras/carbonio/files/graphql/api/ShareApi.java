@@ -4,6 +4,13 @@
 
 package com.zextras.carbonio.files.graphql.api;
 
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.FILE_VERSION_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.NODE_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.SHARE_CREATION_ERROR;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.SHARE_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.SHARING_TYPE_DISABLED;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.UNAUTHENTICATED;
+
 import com.zextras.carbonio.files.config.FilesConfig;
 import com.zextras.carbonio.files.config.SharingPolicy;
 import com.zextras.carbonio.files.config.SharingType;
@@ -28,6 +35,7 @@ import com.zextras.carbonio.files.graphql.validation.GraphQLInputValidator;
 import com.zextras.carbonio.files.utilities.NodeRules;
 import com.zextras.carbonio.files.utilities.PermissionsChecker;
 import com.zextras.carbonio.quarkus.extensions.confighierarchical.ConfigScope;
+import com.zextras.carbonio.quarkus.extensions.graphql.GraphqlErrors;
 import io.quarkus.security.Authenticated;
 import io.smallrye.graphql.api.Nullable;
 import jakarta.inject.Inject;
@@ -75,6 +83,7 @@ public class ShareApi {
 
   // ─── Single-item @Source resolvers — Share.node ──────────────────────────────
 
+  @GraphqlErrors({NODE_NOT_FOUND, FILE_VERSION_NOT_FOUND})
   @Name("node")
   @NonNull
   public NodeModel node(@Source ShareModel share) throws FilesGraphQLException {
@@ -133,6 +142,7 @@ public class ShareApi {
   }
 
   @Query("getShare")
+  @GraphqlErrors({UNAUTHENTICATED, SHARE_NOT_FOUND})
   public ShareModel getShare(
       @Name("node_id") @Id @NonNull String nodeId,
       @Name("share_target_id") @Id @NonNull String shareTargetId)
@@ -149,6 +159,7 @@ public class ShareApi {
   }
 
   @Mutation("createShare")
+  @GraphqlErrors({UNAUTHENTICATED, SHARE_CREATION_ERROR, SHARING_TYPE_DISABLED})
   public @NonNull ShareModel createShare(
       @Name("node_id") @Id @NonNull String nodeId,
       @Name("share_target_id") @Id @NonNull String shareTargetId,
@@ -209,6 +220,7 @@ public class ShareApi {
   }
 
   @Mutation("updateShares")
+  @GraphqlErrors({UNAUTHENTICATED, SHARE_NOT_FOUND, SHARING_TYPE_DISABLED})
   public @NonNull List<ShareModel> updateShares(
       @Name("node_id") @Id @NonNull String nodeId,
       @Name("share_target_ids") @NonNull List<@NonNull String> shareTargetIds,
@@ -261,6 +273,7 @@ public class ShareApi {
   }
 
   @Mutation("deleteShares")
+  @GraphqlErrors({UNAUTHENTICATED, SHARE_NOT_FOUND})
   public @NonNull @Id List<String> deleteShares(
       @Name("node_id") @Id @NonNull String nodeId,
       @Name("share_target_ids") @NonNull List<@NonNull String> shareTargetIds)

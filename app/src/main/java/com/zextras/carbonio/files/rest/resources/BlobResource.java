@@ -6,7 +6,6 @@ package com.zextras.carbonio.files.rest.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.zextras.carbonio.files.Constants.API.Headers;
 import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.FilesConfig;
@@ -45,6 +44,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.jboss.resteasy.reactive.server.Cancellable;
@@ -87,6 +87,12 @@ import org.slf4j.LoggerFactory;
 @ApplicationScoped
 // Not cancelled on disconnect: the transfer must finish to close its stream and request context.
 @Cancellable(false)
+@APIResponses({
+  @APIResponse(responseCode = "401", description = "Missing or invalid authentication cookie"),
+  @APIResponse(
+      responseCode = "403",
+      description = "User not allowed (inactive, guest or feature disabled)")
+})
 public class BlobResource {
 
   private static final Logger logger = LoggerFactory.getLogger(BlobResource.class);
@@ -119,13 +125,32 @@ public class BlobResource {
   @Path("/upload")
   @Consumes(MediaType.WILDCARD)
   @Produces(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(
+        responseCode = "200",
+        description = "Success",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = UploadVersionResponse.class))),
+    @APIResponse(
+        responseCode = "400",
+        description = "Missing or malformed input (the Filename header is required)"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
+  })
   public Uni<Response> upload(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
-      @HeaderParam(Headers.UPLOAD_FILENAME) String encodedFilename,
-      @HeaderParam(Headers.UPLOAD_DESCRIPTION) String description,
-      @HeaderParam(Headers.UPLOAD_PARENT_ID) String parentId,
-      @HeaderParam(HttpHeaders.CONTENT_LENGTH) Long contentLength,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
+      @HeaderParam(Headers.UPLOAD_FILENAME) @Parameter(required = true) String encodedFilename,
+      @HeaderParam(Headers.UPLOAD_DESCRIPTION) @Parameter(required = false) String description,
+      @HeaderParam(Headers.UPLOAD_PARENT_ID) @Parameter(required = false) String parentId,
+      @HeaderParam(HttpHeaders.CONTENT_LENGTH) @Parameter(required = false) Long contentLength,
       InputStream body) {
 
     // Offloaded to the transfer pool: the whole upload (auth + size check + streamed body consume +
@@ -155,13 +180,33 @@ public class BlobResource {
   @Path("/upload-version")
   @Consumes(MediaType.WILDCARD)
   @Produces(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(
+        responseCode = "200",
+        description = "Success",
+        content =
+            @Content(
+                mediaType = "application/json",
+                schema = @Schema(implementation = UploadVersionResponse.class))),
+    @APIResponse(responseCode = "400", description = "Missing or malformed input"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(responseCode = "405", description = "Maximum number of file versions reached"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "423", description = "Overwrite of the node already in progress"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
+  })
   public Uni<Response> uploadVersion(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
-      @HeaderParam(Headers.UPLOAD_NODE_ID) String nodeId,
-      @HeaderParam(Headers.UPLOAD_FILENAME) String encodedFilename,
-      @HeaderParam(Headers.UPLOAD_OVERWRITE_VERSION) String overwriteHeader,
-      @HeaderParam(HttpHeaders.CONTENT_LENGTH) Long contentLength,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
+      @HeaderParam(Headers.UPLOAD_NODE_ID) @Parameter(required = true) String nodeId,
+      @HeaderParam(Headers.UPLOAD_FILENAME) @Parameter(required = true) String encodedFilename,
+      @HeaderParam(Headers.UPLOAD_OVERWRITE_VERSION) @Parameter(required = false)
+          String overwriteHeader,
+      @HeaderParam(HttpHeaders.CONTENT_LENGTH) @Parameter(required = false) Long contentLength,
       InputStream body) {
 
     return Uni.createFrom()
@@ -248,11 +293,15 @@ public class BlobResource {
             @Content(
                 mediaType = "application/octet-stream",
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
-    @APIResponse(responseCode = "404", description = "Node not found or not accessible")
+    @APIResponse(responseCode = "404", description = "Node not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> download(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @PathParam("nodeId") String nodeId,
       @Context HttpServerResponse resp) {
     return doDownload(cookieHeader, zmToken, nodeId, null, resp);
@@ -269,11 +318,15 @@ public class BlobResource {
             @Content(
                 mediaType = "application/octet-stream",
                 schema = @Schema(type = SchemaType.STRING, format = "binary"))),
-    @APIResponse(responseCode = "404", description = "Node not found or not accessible")
+    @APIResponse(responseCode = "404", description = "Node not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadVersion(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @PathParam("nodeId") String nodeId,
       @PathParam("version") int version,
       @Context HttpServerResponse resp) {
@@ -301,9 +354,18 @@ public class BlobResource {
   @GET
   @Path("/download/{nodeId}/check")
   @Blocking
+  @APIResponses({
+    @APIResponse(responseCode = "204", description = "Success, no content"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit")
+  })
   public Response checkDownload(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       @PathParam("nodeId") String nodeId) {
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
     Optional<Node> node = blobService.checkDownloadFileById(nodeId, requester);
@@ -328,11 +390,16 @@ public class BlobResource {
     @APIResponse(responseCode = "400", description = "Missing or malformed nodeIds"),
     @APIResponse(
         responseCode = "404",
-        description = "Some nodes do not exist or are not accessible")
+        description = "Some nodes do not exist or are not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "415", description = "Unsupported media type"),
+    @APIResponse(responseCode = "503", description = "Transfer pool saturated, retry later")
   })
   public Uni<Void> downloadMultiple(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       InputStream requestBody,
       @Context HttpServerResponse resp) {
     // @Blocking (worker thread): auth + the ZIP plan (buildZipPlan tree walk, EntityManager active)
@@ -364,9 +431,20 @@ public class BlobResource {
   @Path("/download-multiple/check")
   @Blocking
   @Consumes(MediaType.APPLICATION_JSON)
+  @APIResponses({
+    @APIResponse(responseCode = "204", description = "Success, no content"),
+    @APIResponse(responseCode = "400", description = "Missing or malformed input"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Node, link or version not found or not accessible"),
+    @APIResponse(
+        responseCode = "413",
+        description = "Payload or file size exceeds the configured limit"),
+    @APIResponse(responseCode = "415", description = "Unsupported media type")
+  })
   public Response checkDownloadMultiple(
-      @HeaderParam("Cookie") String cookieHeader,
-      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) String zmToken,
+      @HeaderParam("Cookie") @Parameter(required = false) String cookieHeader,
+      @CookieParam(Headers.COOKIE_ZM_AUTH_TOKEN) @Parameter(required = false) String zmToken,
       InputStream requestBody) {
     // See downloadMultiple's javadoc comment: bounded raw-InputStream read (legacy 1MB cap),
     // before authentication, in place of trusting Content-Length.
@@ -463,16 +541,7 @@ public class BlobResource {
     UploadVersionResponse response = new UploadVersionResponse();
     response.setNodeId(nodeId);
     response.setVersion(version);
-    try {
-      String json =
-          OBJECT_MAPPER
-              .copy()
-              .configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false)
-              .writeValueAsString(response);
-      return Response.ok(json).type(MediaType.APPLICATION_JSON).build();
-    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-      throw new RuntimeException(e);
-    }
+    return Response.ok(response).type(MediaType.APPLICATION_JSON).build();
   }
 
   /**

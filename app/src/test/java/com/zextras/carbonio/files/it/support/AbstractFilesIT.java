@@ -17,6 +17,7 @@ import com.zextras.carbonio.files.TestUtils;
 import com.zextras.carbonio.files.api.utilities.GraphqlCommandBuilder;
 import com.zextras.carbonio.files.dal.dao.ebean.ACL;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeType;
+import com.zextras.carbonio.quarkus.extensions.apiversioning.test.UndeclaredContractFilter;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
 import io.restassured.RestAssured;
@@ -96,6 +97,10 @@ public abstract class AbstractFilesIT {
    * header.
    */
   protected static final String LOCAL_ROOT = "LOCAL_ROOT";
+
+  static {
+    RestAssured.filters(new UndeclaredContractFilter());
+  }
 
   // --------------------------------------------------------------------------------- lifecycle
 

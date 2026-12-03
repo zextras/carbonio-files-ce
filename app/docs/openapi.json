@@ -43,6 +43,24 @@
           }
         }
       },
+      "DependencyType" : {
+        "type" : "string",
+        "enum" : [ "OPTIONAL", "REQUIRED" ]
+      },
+      "HealthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ready" : {
+            "type" : "boolean"
+          },
+          "dependencies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceHealth"
+            }
+          }
+        }
+      },
       "HierarchicalConfigKey" : {
         "type" : "object",
         "properties" : {
@@ -156,6 +174,129 @@
             "type" : "string"
           }
         }
+      },
+      "ServiceHealth" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "ready" : {
+            "type" : "boolean"
+          },
+          "live" : {
+            "type" : "boolean"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/DependencyType"
+          }
+        }
+      },
+      "UploadAttachmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attachmentId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UploadVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "nodeId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "GraphqlRequest" : {
+        "type" : "object",
+        "required" : [ "query" ],
+        "properties" : {
+          "query" : {
+            "type" : "string"
+          },
+          "operationName" : {
+            "type" : "string"
+          },
+          "variables" : {
+            "type" : "object"
+          },
+          "extensions" : {
+            "type" : "object"
+          }
+        }
+      },
+      "GraphqlError" : {
+        "type" : "object",
+        "required" : [ "message" ],
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "locations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "properties" : {
+                "line" : {
+                  "type" : "integer"
+                },
+                "column" : {
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "path" : {
+            "type" : "array",
+            "items" : { }
+          },
+          "extensions" : {
+            "type" : "object"
+          }
+        }
+      },
+      "GraphqlResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "object"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GraphqlError"
+            }
+          },
+          "extensions" : {
+            "type" : "object"
+          }
+        }
+      },
+      "ApiVersionError" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "INVALID_API_VERSION", "UNSUPPORTED_API_VERSION" ]
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "received" : {
+            "type" : "string"
+          },
+          "oldestSupported" : {
+            "type" : "string"
+          },
+          "current" : {
+            "type" : "string"
+          }
+        }
       }
     },
     "securitySchemes" : {
@@ -164,18 +305,31 @@
         "name" : "ZM_ADMIN_AUTH_TOKEN",
         "in" : "cookie"
       }
+    },
+    "parameters" : {
+      "ApiVersionHeader" : {
+        "in" : "header",
+        "name" : "X-FILES-API-VERSION",
+        "required" : false,
+        "description" : "The API version the client speaks: a semantic version or current. Missing means current. The response repeats the version it was served at.",
+        "schema" : {
+          "type" : "string"
+        }
+      }
     }
   },
   "paths" : {
     "/admin/config" : {
       "get" : {
         "parameters" : [ {
+          "required" : true,
           "name" : "accountId",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "key",
           "in" : "query",
           "schema" : {
@@ -203,10 +357,23 @@
             }
           },
           "400" : {
-            "description" : "Missing accountId"
+            "description" : "Missing accountId The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Unknown account or config key"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -234,6 +401,29 @@
                   "items" : {
                     "$ref" : "#/components/schemas/HierarchicalConfigKey"
                   }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
                 }
               }
             }
@@ -269,7 +459,20 @@
             "description" : "Value stored"
           },
           "400" : {
-            "description" : "Invalid body"
+            "description" : "Invalid body The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -295,6 +498,29 @@
                   "additionalProperties" : {
                     "type" : "string"
                   }
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
                 }
               }
             }
@@ -326,6 +552,29 @@
           },
           "204" : {
             "description" : "Override removed (or absent)"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -373,7 +622,20 @@
             "description" : "Value stored"
           },
           "400" : {
-            "description" : "Invalid body, unknown scope or blank scope id"
+            "description" : "Invalid body, unknown scope or blank scope id The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -419,7 +681,20 @@
             }
           },
           "400" : {
-            "description" : "Unknown scope or blank scope id"
+            "description" : "Unknown scope or blank scope id The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -464,7 +739,20 @@
             "description" : "Override removed (or absent)"
           },
           "400" : {
-            "description" : "Unknown scope or blank scope id"
+            "description" : "Unknown scope or blank scope id The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "security" : [ {
@@ -477,12 +765,14 @@
     "/config" : {
       "get" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "key",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -508,6 +798,29 @@
           },
           "404" : {
             "description" : "Unknown config key"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Get Config",
@@ -517,12 +830,14 @@
     "/download-multiple" : {
       "post" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -541,6 +856,12 @@
           "required" : true
         },
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
           "200" : {
             "description" : "ZIP archive of the requested nodes",
             "content" : {
@@ -553,10 +874,32 @@
             }
           },
           "400" : {
-            "description" : "Missing or malformed nodeIds"
+            "description" : "Missing or malformed nodeIds The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Some nodes do not exist or are not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "415" : {
+            "description" : "Unsupported media type"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Multiple",
@@ -566,12 +909,14 @@
     "/download-multiple/check" : {
       "post" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -590,11 +935,37 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "415" : {
+            "description" : "Unsupported media type"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -613,12 +984,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -626,6 +999,12 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
           "200" : {
             "description" : "File bytes",
             "content" : {
@@ -639,6 +1018,35 @@
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download",
@@ -655,12 +1063,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -668,11 +1078,41 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -699,12 +1139,14 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -712,6 +1154,12 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
           "200" : {
             "description" : "File bytes",
             "content" : {
@@ -725,6 +1173,35 @@
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Version",
@@ -735,10 +1212,35 @@
       "get" : {
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "500" : {
+            "description" : "A required dependency is not ready"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -750,11 +1252,29 @@
     "/health/live" : {
       "get" : {
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -766,11 +1286,29 @@
     "/health/ready" : {
       "get" : {
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "500" : {
+            "description" : "A required dependency is not ready"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -797,6 +1335,9 @@
           }
         } ],
         "responses" : {
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "File bytes",
             "content" : {
@@ -810,6 +1351,32 @@
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download",
@@ -842,6 +1409,9 @@
           }
         } ],
         "responses" : {
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "File bytes",
             "content" : {
@@ -855,6 +1425,32 @@
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Version",
@@ -878,6 +1474,7 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
@@ -887,11 +1484,40 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/InternalNodeDto"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
                 }
               }
             }
@@ -911,6 +1537,7 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Content-Length",
           "in" : "header",
           "schema" : {
@@ -918,18 +1545,21 @@
             "format" : "int64"
           }
         }, {
+          "required" : false,
           "name" : "Description",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "Filename",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ParentId",
           "in" : "header",
           "schema" : {
@@ -948,10 +1578,36 @@
           "required" : true
         },
         "responses" : {
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
-              "application/json" : { }
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadVersionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
             }
           }
         },
@@ -969,6 +1625,7 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Content-Length",
           "in" : "header",
           "schema" : {
@@ -976,18 +1633,21 @@
             "format" : "int64"
           }
         }, {
+          "required" : true,
           "name" : "Filename",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "NodeId",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "OverwriteVersion",
           "in" : "header",
           "schema" : {
@@ -1006,10 +1666,42 @@
           "required" : true
         },
         "responses" : {
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
-              "application/json" : { }
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadVersionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "405" : {
+            "description" : "Maximum number of file versions reached"
+          },
+          "423" : {
+            "description" : "Overwrite of the node already in progress"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
             }
           }
         },
@@ -1031,7 +1723,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1041,7 +1733,26 @@
             }
           },
           "400" : {
-            "description" : "Bad Request"
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Create Folder",
@@ -1062,7 +1773,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1072,7 +1783,29 @@
             }
           },
           "400" : {
-            "description" : "Bad Request"
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "403" : {
+            "description" : "The user cannot share the node, or public links are disabled for the user by the sharing policy (body {code: SHARING_TYPE_DISABLED, sharingType: PUBLIC_LINKS})"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "429" : {
+            "description" : "Public link limit reached"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Create Public Link",
@@ -1093,11 +1826,27 @@
         },
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DeleteAllResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed request body The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
                 }
               }
             }
@@ -1118,12 +1867,14 @@
             "pattern" : "\\w{8}"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1131,11 +1882,38 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "307" : {
+            "description" : "Redirect to the invitation target"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -1171,6 +1949,32 @@
           },
           "404" : {
             "description" : "Link or node not found"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download By Public Link",
@@ -1187,12 +1991,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1200,6 +2006,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1207,36 +2014,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1244,6 +2057,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1259,10 +2081,23 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Preview Document",
@@ -1287,12 +2122,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1300,6 +2137,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1307,36 +2145,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1344,6 +2188,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1359,10 +2212,23 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Thumbnail Document",
@@ -1387,12 +2253,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1400,6 +2268,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1407,36 +2276,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1444,6 +2319,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1459,10 +2343,23 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Preview Image",
@@ -1487,12 +2384,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1500,6 +2399,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1507,36 +2407,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1544,6 +2450,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1559,10 +2474,23 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Thumbnail Image",
@@ -1579,12 +2507,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1592,6 +2522,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1599,36 +2530,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1636,6 +2573,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1651,10 +2597,23 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Preview Pdf",
@@ -1679,12 +2638,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "crop",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
           }
         }, {
+          "required" : false,
           "name" : "first_page",
           "in" : "query",
           "schema" : {
@@ -1692,6 +2653,7 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "last_page",
           "in" : "query",
           "schema" : {
@@ -1699,36 +2661,42 @@
             "format" : "int32"
           }
         }, {
+          "required" : false,
           "name" : "output_format",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "quality",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "shape",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "version",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -1736,6 +2704,15 @@
           }
         } ],
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
             "description" : "Preview bytes",
             "content" : {
@@ -1751,50 +2728,26 @@
             "description" : "Not modified (ETag matched)"
           },
           "400" : {
-            "description" : "Unsupported mimetype for this preview type"
+            "description" : "Unsupported mimetype for this preview type The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Node not found or not accessible"
-          }
-        },
-        "summary" : "Thumbnail Pdf",
-        "tags" : [ "Preview Resource" ]
-      }
-    },
-    "/preview/{unmatched}" : {
-      "get" : {
-        "parameters" : [ {
-          "name" : "unmatched",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "pattern" : ".*"
-          }
-        }, {
-          "name" : "Cookie",
-          "in" : "header",
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "ZM_AUTH_TOKEN",
-          "in" : "cookie",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
         },
-        "summary" : "Unmatched Preview Path",
+        "summary" : "Thumbnail Pdf",
         "tags" : [ "Preview Resource" ]
       }
     },
@@ -1824,10 +2777,32 @@
             }
           },
           "400" : {
-            "description" : "Missing or malformed parameters"
+            "description" : "Missing or malformed parameters The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
           },
           "404" : {
             "description" : "Nodes not accessible via the link"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "415" : {
+            "description" : "Unsupported media type"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Public Multiple",
@@ -1848,11 +2823,31 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "415" : {
+            "description" : "Unsupported media type"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -1871,12 +2866,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "access_code",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "node_link_id",
           "in" : "query",
           "schema" : {
@@ -1897,6 +2894,32 @@
           },
           "404" : {
             "description" : "Node not found or not accessible via the link"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Public File",
@@ -1913,12 +2936,14 @@
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "access_code",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "node_link_id",
           "in" : "query",
           "schema" : {
@@ -1926,11 +2951,35 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "204" : {
+            "description" : "Success, no content"
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
               }
             }
           }
@@ -1966,6 +3015,32 @@
           },
           "404" : {
             "description" : "Link or node not found"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
           }
         },
         "summary" : "Download Via Public Link",
@@ -1975,6 +3050,7 @@
     "/upload" : {
       "post" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "Content-Length",
           "in" : "header",
           "schema" : {
@@ -1982,30 +3058,35 @@
             "format" : "int64"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "Description",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "Filename",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ParentId",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -2024,10 +3105,45 @@
           "required" : true
         },
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
-              "application/json" : { }
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadVersionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed input (the Filename header is required) The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
             }
           }
         },
@@ -2038,12 +3154,14 @@
     "/upload-to" : {
       "post" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -2062,10 +3180,48 @@
           "required" : true
         },
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
-              "application/json" : { }
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadAttachmentResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "415" : {
+            "description" : "Unsupported media type"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
             }
           }
         },
@@ -2076,6 +3232,7 @@
     "/upload-version" : {
       "post" : {
         "parameters" : [ {
+          "required" : false,
           "name" : "Content-Length",
           "in" : "header",
           "schema" : {
@@ -2083,30 +3240,35 @@
             "format" : "int64"
           }
         }, {
+          "required" : false,
           "name" : "Cookie",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "Filename",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : true,
           "name" : "NodeId",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "OverwriteVersion",
           "in" : "header",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "required" : false,
           "name" : "ZM_AUTH_TOKEN",
           "in" : "cookie",
           "schema" : {
@@ -2125,27 +3287,180 @@
           "required" : true
         },
         "responses" : {
+          "401" : {
+            "description" : "Missing or invalid authentication cookie"
+          },
+          "403" : {
+            "description" : "User not allowed (inactive, guest or feature disabled)"
+          },
           "200" : {
-            "description" : "OK",
+            "description" : "Success",
             "content" : {
-              "application/json" : { }
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadVersionResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Missing or malformed input The version header is malformed: INVALID_API_VERSION (body ApiVersionError)."
+          },
+          "404" : {
+            "description" : "Node, link or version not found or not accessible"
+          },
+          "405" : {
+            "description" : "Maximum number of file versions reached"
+          },
+          "413" : {
+            "description" : "Payload or file size exceeds the configured limit"
+          },
+          "423" : {
+            "description" : "Overwrite of the node already in progress"
+          },
+          "503" : {
+            "description" : "Transfer pool saturated, retry later"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
             }
           }
         },
         "summary" : "Upload Version",
         "tags" : [ "Blob Resource" ]
       }
+    },
+    "/graphql" : {
+      "post" : {
+        "summary" : "Execute a GraphQL operation",
+        "responses" : {
+          "200" : {
+            "description" : "The GraphQL response; failures are reported in errors",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GraphqlResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The request carries no query ('Missing operation body'). The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "406" : {
+            "description" : "The Accept header allows neither application/json nor application/graphql-response+json."
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "description" : "Forbidden"
+          },
+          "413" : {
+            "description" : "Request Entity Too Large"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "description" : "Service Unavailable"
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GraphqlRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/versions" : {
+      "get" : {
+        "summary" : "The API versions the service speaks",
+        "responses" : {
+          "200" : {
+            "description" : "Name, edition, current and oldest supported version",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "name" : {
+                      "type" : "string"
+                    },
+                    "edition" : {
+                      "type" : "string"
+                    },
+                    "current" : {
+                      "type" : "string"
+                    },
+                    "oldestSupported" : {
+                      "type" : "string"
+                    },
+                    "header" : {
+                      "type" : "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The version header is malformed: INVALID_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "The version header names a version this server does not serve, above the current one or below the oldest supported: UNSUPPORTED_API_VERSION (body ApiVersionError).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiVersionError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "info" : {
     "title" : "carbonio-files-ce-app API",
     "version" : "unversioned"
-  },
-  "servers" : [ {
-    "url" : "http://localhost:8080",
-    "description" : "Auto generated value"
-  }, {
-    "url" : "http://0.0.0.0:8080",
-    "description" : "Auto generated value"
-  } ]
+  }
 }

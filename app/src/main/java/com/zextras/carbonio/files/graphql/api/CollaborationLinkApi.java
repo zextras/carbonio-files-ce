@@ -4,6 +4,13 @@
 
 package com.zextras.carbonio.files.graphql.api;
 
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.FILE_VERSION_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.MISSING_FIELD;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.NODE_NOT_FOUND;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.NODE_WRITE_ERROR;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.SHARING_TYPE_DISABLED;
+import static com.zextras.carbonio.files.graphql.errors.ErrorCodeNames.UNAUTHENTICATED;
+
 import com.zextras.carbonio.files.Constants.API.Endpoints;
 import com.zextras.carbonio.files.config.SharingPolicy;
 import com.zextras.carbonio.files.config.SharingType;
@@ -23,6 +30,7 @@ import com.zextras.carbonio.files.graphql.validation.GraphQLInputValidator;
 import com.zextras.carbonio.files.utilities.NodeRules;
 import com.zextras.carbonio.files.utilities.PermissionsChecker;
 import com.zextras.carbonio.quarkus.extensions.confighierarchical.ConfigScope;
+import com.zextras.carbonio.quarkus.extensions.graphql.GraphqlErrors;
 import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import java.text.MessageFormat;
@@ -80,6 +88,7 @@ public class CollaborationLinkApi {
         .collect(Collectors.toList());
   }
 
+  @GraphqlErrors({NODE_NOT_FOUND, FILE_VERSION_NOT_FOUND})
   @Name("node")
   @NonNull
   public NodeModel node(@Source CollaborationLinkModel cl) throws FilesGraphQLException {
@@ -94,6 +103,7 @@ public class CollaborationLinkApi {
   }
 
   @Query("getCollaborationLinks")
+  @GraphqlErrors({UNAUTHENTICATED, NODE_WRITE_ERROR})
   public @NonNull List<CollaborationLinkModel> getCollaborationLinks(
       @Name("node_id") @Id @NonNull String nodeId) throws FilesGraphQLException {
     validator.checkNodeId(nodeId).validate();
@@ -113,6 +123,7 @@ public class CollaborationLinkApi {
   }
 
   @Mutation("createCollaborationLink")
+  @GraphqlErrors({UNAUTHENTICATED, NODE_WRITE_ERROR, SHARING_TYPE_DISABLED})
   public @NonNull CollaborationLinkModel createCollaborationLink(
       @Name("node_id") @Id @NonNull String nodeId,
       @Name("permission") @NonNull SharePermission permission)
@@ -146,6 +157,7 @@ public class CollaborationLinkApi {
   }
 
   @Mutation("deleteCollaborationLinks")
+  @GraphqlErrors({UNAUTHENTICATED, MISSING_FIELD})
   public @NonNull @Id List<String> deleteCollaborationLinks(
       @Name("collaboration_link_ids") @NonNull List<@NonNull String> collaborationLinkIds)
       throws FilesGraphQLException {
