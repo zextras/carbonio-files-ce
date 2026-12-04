@@ -69,7 +69,7 @@ Overridable by Consul KV
 | `carbonio-files/database/db-pool-max-size` | *(not set)* | Quarkus default: 50 | Max connections in the database pool |
 | `carbonio-files/database/db-pool-min-size` | *(not set)* | Quarkus default: 0 | Min connections kept open in the database pool |
 | `carbonio-files/max-downloadable-size-in-mb` | *(not set)* | No limit | Max downloadable file size, in MB |
-| `carbonio-files/max-number-of-versions` | `30` |  | Max versions kept for each file; when exceeded, the oldest versions not kept forever are deleted; up to this value minus 2 can be kept forever |
+| `carbonio-files/max-number-of-versions` | `30` |  | Max versions of each file; uploading a version beyond it deletes the oldest version not kept forever, cloning one is refused; up to this value minus 2 can be kept forever |
 | `carbonio-files/max-uploadable-size-in-mb` | *(not set)* | No limit | Max uploadable file size, in MB |
 | `carbonio-files/server/idle-timeout` | *(not set)* | Quarkus default: 30 minutes | Idle HTTP connection timeout, in seconds |
 | `carbonio-files/server/max-connections` | *(not set)* | Quarkus default: no limit | Max concurrent HTTP connections accepted by the server |

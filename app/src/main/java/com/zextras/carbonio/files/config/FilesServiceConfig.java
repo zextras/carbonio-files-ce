@@ -90,8 +90,9 @@ public final class FilesServiceConfig implements CarbonioServiceConfig {
     /** Consul KV path: carbonio-files/max-number-of-versions */
     @ConfigKey(
         description =
-            "Max versions kept for each file; when exceeded, the oldest versions not kept forever"
-                + " are deleted; up to this value minus 2 can be kept forever",
+            "Max versions of each file; uploading a version beyond it deletes the oldest version"
+                + " not kept forever, cloning one is refused; up to this value minus 2 can be kept"
+                + " forever",
         ifNotPresent = "30")
     public static final String MAX_NUMBER_OF_VERSIONS = "max-number-of-versions";
 
