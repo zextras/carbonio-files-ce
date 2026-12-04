@@ -23,6 +23,7 @@ Overridable by `/etc/carbonio/files/config.properties`
 | `quarkus.log.console.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n` | Format of the lines written to stdout (journald); %d{...} sets the date and time |
 | `quarkus.log.file.enabled` | `false` | Also write the log to a file |
 | `quarkus.log.file.path` | `quarkus.log` | Log file path, relative to the working directory of the service unless absolute |
+| `quarkus.log.file.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %h %N[%i] %-5p [%c{3.}] (%t) %s%e%n` | Format of the lines written to the log file; %d{...} sets the date and time |
 | `quarkus.log.file.rotation.max-file-size` | `10M` | Size at which the log file is rotated |
 | `quarkus.log.file.rotation.max-backup-index` | `5` | Number of rotated log files kept |
 
