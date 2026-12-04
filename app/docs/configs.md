@@ -20,18 +20,16 @@ Overridable by `/etc/carbonio/files/config.properties`
 | Key | Default | Description |
 | --- | ------- | ----------- |
 | `quarkus.log.level` | `INFO` | Root log level: OFF, FATAL, ERROR, WARN, INFO, DEBUG, TRACE or ALL |
-| `quarkus.log.console.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n` | Format of the lines written to stdout (journald); %d{...} sets the date and time |
-| `quarkus.log.file.enabled` | `false` | Also write the log to a file |
-| `quarkus.log.file.path` | `quarkus.log` | Log file path, relative to the working directory of the service unless absolute |
-| `quarkus.log.file.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %h %N[%i] %-5p [%c{3.}] (%t) %s%e%n` | Format of the lines written to the log file; %d{...} sets the date and time |
+| `quarkus.log.console.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n` | Format of the console lines (journald); %d{...} sets the date and time |
+| `quarkus.log.file.enabled` | `false` | Enables the log file |
+| `quarkus.log.file.path` | `quarkus.log` | Path of the log file, relative to the working directory of the service unless absolute |
+| `quarkus.log.file.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %h %N[%i] %-5p [%c{3.}] (%t) %s%e%n` | Format of the log file lines; %d{...} sets the date and time |
 | `quarkus.log.file.rotation.max-file-size` | `10M` | Size at which the log file is rotated |
 | `quarkus.log.file.rotation.max-backup-index` | `5` | Number of rotated log files kept |
 
 ## Networking Config
 
 Overridable by `/etc/carbonio/files/config.properties`
-
-Keys are written without the `networking-config.` prefix.
 
 | Key | Default | Description |
 | --- | ------- | ----------- |
@@ -61,10 +59,10 @@ Overridable by Consul KV
 
 | Key | Default | If not set | Description |
 | --- | ------- | ---------- | ----------- |
-| `carbonio-files/database/credentials/db-name` | *(not set)* | Crashes; but always set by database bootstrap |  |
-| `carbonio-files/database/credentials/db-password` | *(not set)* | Crashes; but always set by database bootstrap |  |
-| `carbonio-files/database/credentials/db-username` | *(not set)* | Crashes; but always set by database bootstrap |  |
-| `carbonio-files/database/db-pool-foreground-validation` | *(not set)* | 500ms (foreground validation enabled by default) | Idle time in milliseconds after which a connection is validated when borrowed |
+| `carbonio-files/database/credentials/db-name` | *(not set)* | Startup fails; always set by the database bootstrap | Name of the PostgreSQL database |
+| `carbonio-files/database/credentials/db-password` | *(not set)* | Startup fails; always set by the database bootstrap | Password of the PostgreSQL user |
+| `carbonio-files/database/credentials/db-username` | *(not set)* | Startup fails; always set by the database bootstrap | Name of the PostgreSQL user |
+| `carbonio-files/database/db-pool-foreground-validation` | *(not set)* | 500 milliseconds | Idle time after which a connection is validated when borrowed, in milliseconds |
 | `carbonio-files/database/db-pool-idle-timeout` | *(not set)* | Quarkus default: 5 minutes | Interval at which idle pooled connections are removed, in milliseconds |
 | `carbonio-files/database/db-pool-leak-detection` | *(not set)* | Quarkus default: disabled | Interval after which a connection held too long is reported as leaked, in milliseconds |
 | `carbonio-files/database/db-pool-max-lifetime` | *(not set)* | Quarkus default: no limit | Max lifetime of a pooled connection, in milliseconds |
