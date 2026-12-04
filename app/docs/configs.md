@@ -30,7 +30,15 @@ Keys are written without the `networking-config.` prefix.
 
 ### Other keys in `/etc/carbonio/files/config.properties`
 
-Any other key is passed to Quarkus unchanged, with precedence over `application.properties`; environment variables and `-D` still win. A restart is needed. Blank values are ignored. A key starting with `carbonio.` that is not declared above is kept as a `networking-config.` key for compatibility, with a warning. Profile-specific keys (`%...`), `application-config.*`, `hierarchical-config.*` and the keys derived by the bootstrap are rejected at startup: `quarkus.http.host`, `quarkus.http.port`, `quarkus.thread-pool.max-threads`, `quarkus.thread-pool.queue-size`, `quarkus.http.limits.max-connections`, `quarkus.http.idle-timeout`, and the `quarkus.datasource.*` keys derived by the database extension when it is installed.
+Any other key is passed to Quarkus unchanged, with precedence over `application.properties`; environment variables and `-D` still win. A restart is needed.
+
+Keys that cannot be applied are ignored, with a warning in the journal: blank values, `carbonio.*` keys not declared above, keys written with the `networking-config.` prefix, profile-specific keys (`%...`), `application-config.*` (Consul KV) and `hierarchical-config.*` (admin panel).
+
+Keys the bootstrap derives are ignored only when it derives them; otherwise the value in this file applies:
+
+- `quarkus.http.host` and `quarkus.http.port`, from `carbonio.service.host` and `carbonio.service.port`;
+- `quarkus.thread-pool.max-threads`, `quarkus.thread-pool.queue-size`, `quarkus.http.limits.max-connections` and `quarkus.http.idle-timeout`, from the Consul KV keys `carbonio-files/server/*` when set;
+- when the database extension is installed, `quarkus.datasource.db-kind`, `jdbc.url`, `username` and `password` are always derived; the pool keys (`jdbc.min-size`, `jdbc.max-size`, `jdbc.max-lifetime`, `jdbc.idle-removal-interval`, `jdbc.leak-detection-interval`, `jdbc.foreground-validation-interval`) only when the matching Consul KV `db-pool-*` keys are set.
 
 #### Logging
 
