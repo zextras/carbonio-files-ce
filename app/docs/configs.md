@@ -28,14 +28,14 @@ Keys are written without the `networking-config.` prefix.
 | `carbonio.mailbox.port` | `20004` | Port of the carbonio-mailbox upstream (sidecar) |
 | `carbonio.message-broker.host` | `127.78.0.2` | Host of the carbonio-message-broker upstream (sidecar) |
 | `carbonio.message-broker.port` | `20006` | Port of the carbonio-message-broker upstream (sidecar) |
-| `carbonio.postgresql.host` | `127.78.0.2` |  |
-| `carbonio.postgresql.port` | `20000` |  |
+| `carbonio.postgresql.host` | `127.78.0.2` | Host of the PostgreSQL upstream (sidecar) |
+| `carbonio.postgresql.port` | `20000` | Port of the PostgreSQL upstream (sidecar) |
 | `carbonio.preview.host` | `127.78.0.2` | Host of the carbonio-preview upstream (sidecar) |
 | `carbonio.preview.port` | `20003` | Port of the carbonio-preview upstream (sidecar) |
-| `carbonio.service-discover.host` | `127.0.0.1` |  |
-| `carbonio.service-discover.port` | `8500` |  |
-| `carbonio.service.host` | `127.78.0.2` |  |
-| `carbonio.service.port` | `10000` |  |
+| `carbonio.service-discover.host` | `127.0.0.1` | Host of the Consul service-discover agent |
+| `carbonio.service-discover.port` | `8500` | Port of the Consul service-discover agent |
+| `carbonio.service.host` | `127.78.0.2` | Host of the carbonio-files REST/GraphQL service |
+| `carbonio.service.port` | `10000` | Port of the carbonio-files REST/GraphQL service |
 | `carbonio.storages.host` | `127.78.0.2` | Host of the carbonio-storages upstream (blob store) |
 | `carbonio.storages.port` | `20002` | Port of the carbonio-storages upstream (blob store) |
 | `carbonio.user-management.host` | `127.78.0.2` | Host of the carbonio-user-management upstream (sidecar) |
