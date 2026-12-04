@@ -1,6 +1,5 @@
 # Default Configuration
 
-<!-- hand-written: start -->
 ## Sidecar Config
 
 Overridable by `/etc/zextras/service-discover/carbonio-files.env`, one `KEY=value` per line.
@@ -11,7 +10,6 @@ The service-discover hcl is generated from a packaged template by `carbonio-file
 | --- | ------- | ----------- |
 | `CHECK_TIMEOUT` | `1s` | Timeout of the Consul health check |
 | `CHECK_INTERVAL` | `5s` | Interval between two Consul health checks |
-<!-- hand-written: end -->
 
 ## Networking Config
 
