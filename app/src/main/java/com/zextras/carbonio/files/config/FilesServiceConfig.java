@@ -24,22 +24,18 @@ public final class FilesServiceConfig implements CarbonioServiceConfig {
   public static final class NetworkingConfig {
     private NetworkingConfig() {}
 
-    @ConfigKey(description = "Host of the carbonio-files REST/GraphQL service")
-    public static final String SERVICE_HOST = "carbonio.service.host";
+    @ConfigKey public static final String SERVICE_HOST = "carbonio.service.host";
 
-    @ConfigKey(description = "Port of the carbonio-files REST/GraphQL service")
-    public static final String SERVICE_PORT = "carbonio.service.port";
+    @ConfigKey public static final String SERVICE_PORT = "carbonio.service.port";
 
-    @ConfigKey(description = "Host of the Consul service-discover agent")
-    public static final String SERVICE_DISCOVER_HOST = "carbonio.service-discover.host";
+    @ConfigKey public static final String SERVICE_DISCOVER_HOST = "carbonio.service-discover.host";
 
-    @ConfigKey(description = "Port of the Consul service-discover agent")
-    public static final String SERVICE_DISCOVER_PORT = "carbonio.service-discover.port";
+    @ConfigKey public static final String SERVICE_DISCOVER_PORT = "carbonio.service-discover.port";
 
-    @ConfigKey(description = "Host of the carbonio-storages upstream (blob store)")
+    @ConfigKey(description = "Host of the carbonio-storages upstream (sidecar)")
     public static final String STORAGES_HOST = "carbonio.storages.host";
 
-    @ConfigKey(description = "Port of the carbonio-storages upstream (blob store)")
+    @ConfigKey(description = "Port of the carbonio-storages upstream (sidecar)")
     public static final String STORAGES_PORT = "carbonio.storages.port";
 
     @ConfigKey(description = "Host of the carbonio-user-management upstream (sidecar)")
@@ -94,35 +90,36 @@ public final class FilesServiceConfig implements CarbonioServiceConfig {
     /** Consul KV path: carbonio-files/max-number-of-versions */
     @ConfigKey(
         description =
-            "Max number of kept versions for a file (see also max-number-of-keep-versions)",
+            "Max versions kept for each file; when exceeded, the oldest versions not kept forever"
+                + " are deleted; up to this value minus 2 can be kept forever",
         ifNotPresent = "30")
     public static final String MAX_NUMBER_OF_VERSIONS = "max-number-of-versions";
 
     /** Consul KV path: carbonio-files/max-uploadable-size-in-mb */
-    @ConfigKey(description = "Max uploadable file size in MB", ifNotPresent = "no limit")
+    @ConfigKey(description = "Max uploadable file size, in MB", ifNotPresent = "No limit")
     public static final String MAX_UPLOADABLE_SIZE_IN_MB = "max-uploadable-size-in-mb";
 
     /** Consul KV path: carbonio-files/max-downloadable-size-in-mb */
-    @ConfigKey(description = "Max downloadable file size in MB", ifNotPresent = "no limit")
+    @ConfigKey(description = "Max downloadable file size, in MB", ifNotPresent = "No limit")
     public static final String MAX_DOWNLOADABLE_SIZE_IN_MB = "max-downloadable-size-in-mb";
 
     /** Consul KV path: carbonio-files/transfer/max-threads */
     @ConfigKey(
         description =
-            "Threads of the transfer pool. The pool runs the REST byte transfers (upload,"
+            "Threads of the transfer pool, which runs the REST byte transfers (upload,"
                 + " upload-version, downloads: single, zip, public, /internal accounts"
                 + " GetFile/PutFile, preview streaming, /upload-to) and the long GraphQL blob"
-                + " mutations (copyNodes, cloneVersion, transferOwnership). One thread per"
-                + " operation for its whole duration; an operation that finds all threads busy"
-                + " waits in the queue. Not the Quarkus worker pool (server/max-threads)",
+                + " mutations (copyNodes, cloneVersion, transferOwnership); each operation holds"
+                + " one thread for its whole duration and waits in the queue when all are busy; not"
+                + " the Quarkus worker pool (server/max-threads)",
         ifNotPresent = "64")
     public static final String TRANSFER_MAX_THREADS = "transfer.max-threads";
 
     /** Consul KV path: carbonio-files/transfer/queue-size */
     @ConfigKey(
         description =
-            "Operations that can wait for a free transfer-pool thread (see transfer/max-threads)."
-                + " When threads and queue are both full a new one is answered with 503",
+            "Operations that can wait for a free transfer-pool thread (see transfer/max-threads);"
+                + " when threads and queue are both full, a new operation is answered with 503",
         ifNotPresent = "256")
     public static final String TRANSFER_QUEUE_SIZE = "transfer.queue-size";
   }

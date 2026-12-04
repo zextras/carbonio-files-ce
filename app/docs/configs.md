@@ -46,12 +46,12 @@ Keys are written without the `networking-config.` prefix.
 | `carbonio.postgresql.port` | `20000` | Port of the PostgreSQL upstream (sidecar) |
 | `carbonio.preview.host` | `127.78.0.2` | Host of the carbonio-preview upstream (sidecar) |
 | `carbonio.preview.port` | `20003` | Port of the carbonio-preview upstream (sidecar) |
-| `carbonio.service-discover.host` | `127.0.0.1` | Host of the Consul service-discover agent |
-| `carbonio.service-discover.port` | `8500` | Port of the Consul service-discover agent |
-| `carbonio.service.host` | `127.78.0.2` | Host of the carbonio-files REST/GraphQL service |
-| `carbonio.service.port` | `10000` | Port of the carbonio-files REST/GraphQL service |
-| `carbonio.storages.host` | `127.78.0.2` | Host of the carbonio-storages upstream (blob store) |
-| `carbonio.storages.port` | `20002` | Port of the carbonio-storages upstream (blob store) |
+| `carbonio.service-discover.host` | `127.0.0.1` | Host of the local Consul agent |
+| `carbonio.service-discover.port` | `8500` | HTTP port of the local Consul agent |
+| `carbonio.service.host` | `127.78.0.2` | Address the HTTP server of the service binds to |
+| `carbonio.service.port` | `10000` | Port the HTTP server of the service listens on |
+| `carbonio.storages.host` | `127.78.0.2` | Host of the carbonio-storages upstream (sidecar) |
+| `carbonio.storages.port` | `20002` | Port of the carbonio-storages upstream (sidecar) |
 | `carbonio.user-management.host` | `127.78.0.2` | Host of the carbonio-user-management upstream (sidecar) |
 | `carbonio.user-management.port` | `20001` | Port of the carbonio-user-management upstream (sidecar) |
 
@@ -70,13 +70,13 @@ Overridable by Consul KV
 | `carbonio-files/database/db-pool-max-lifetime` | *(not set)* | Quarkus default: no limit | Max lifetime of a pooled connection, in milliseconds |
 | `carbonio-files/database/db-pool-max-size` | *(not set)* | Quarkus default: 50 | Max connections in the database pool |
 | `carbonio-files/database/db-pool-min-size` | *(not set)* | Quarkus default: 0 | Min connections kept open in the database pool |
-| `carbonio-files/max-downloadable-size-in-mb` | *(not set)* | no limit | Max downloadable file size in MB |
-| `carbonio-files/max-number-of-versions` | `30` |  | Max number of kept versions for a file (see also max-number-of-keep-versions) |
-| `carbonio-files/max-uploadable-size-in-mb` | *(not set)* | no limit | Max uploadable file size in MB |
+| `carbonio-files/max-downloadable-size-in-mb` | *(not set)* | No limit | Max downloadable file size, in MB |
+| `carbonio-files/max-number-of-versions` | `30` |  | Max versions kept for each file; when exceeded, the oldest versions not kept forever are deleted; up to this value minus 2 can be kept forever |
+| `carbonio-files/max-uploadable-size-in-mb` | *(not set)* | No limit | Max uploadable file size, in MB |
 | `carbonio-files/server/idle-timeout` | *(not set)* | Quarkus default: 30 minutes | Idle HTTP connection timeout, in seconds |
 | `carbonio-files/server/max-connections` | *(not set)* | Quarkus default: no limit | Max concurrent HTTP connections accepted by the server |
 | `carbonio-files/server/max-threads` | *(not set)* | Quarkus default: max(8 x CPUs, 200) | Max threads of the Quarkus worker pool that runs blocking HTTP endpoints and GraphQL; service-specific pools are not affected |
 | `carbonio-files/server/queue-size` | *(not set)* | Quarkus default: unbounded | Max requests queued waiting for a Quarkus worker thread; service-specific pools are not affected |
-| `carbonio-files/transfer/max-threads` | `64` |  | Threads of the transfer pool. The pool runs the REST byte transfers (upload, upload-version, downloads: single, zip, public, /internal accounts GetFile/PutFile, preview streaming, /upload-to) and the long GraphQL blob mutations (copyNodes, cloneVersion, transferOwnership). One thread per operation for its whole duration; an operation that finds all threads busy waits in the queue. Not the Quarkus worker pool (server/max-threads) |
-| `carbonio-files/transfer/queue-size` | `256` |  | Operations that can wait for a free transfer-pool thread (see transfer/max-threads). When threads and queue are both full a new one is answered with 503 |
+| `carbonio-files/transfer/max-threads` | `64` |  | Threads of the transfer pool, which runs the REST byte transfers (upload, upload-version, downloads: single, zip, public, /internal accounts GetFile/PutFile, preview streaming, /upload-to) and the long GraphQL blob mutations (copyNodes, cloneVersion, transferOwnership); each operation holds one thread for its whole duration and waits in the queue when all are busy; not the Quarkus worker pool (server/max-threads) |
+| `carbonio-files/transfer/queue-size` | `256` |  | Operations that can wait for a free transfer-pool thread (see transfer/max-threads); when threads and queue are both full, a new operation is answered with 503 |
 
