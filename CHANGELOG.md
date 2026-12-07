@@ -1,3 +1,9 @@
+## [3.0.17](https://github.com/zextras/carbonio-files-ce/compare/v3.0.16...v3.0.17) (2026-12-07)
+
+### Bug Fixes
+
+* [CO-4972] adopt the config.properties rules of carbonio-quarkus-extensions, declare the upstream endpoint keys and merge setup-configs.md into configs.md ([#369](https://github.com/zextras/carbonio-files-ce/issues/369)) ([5ede4ba](https://github.com/zextras/carbonio-files-ce/commit/5ede4ba5f1e6fc1ae532598b8c1290f1b4e28455))
+
 ## [3.0.16](https://github.com/zextras/carbonio-files-ce/compare/v3.0.15...v3.0.16) (2026-11-30)
 
 ### Bug Fixes
