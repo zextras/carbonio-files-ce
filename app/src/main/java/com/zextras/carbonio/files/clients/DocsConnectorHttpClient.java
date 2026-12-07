@@ -5,6 +5,7 @@
 package com.zextras.carbonio.files.clients;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.config.FilesServiceConfig.NetworkingConfig;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -42,11 +43,11 @@ public class DocsConnectorHttpClient {
   public DocsConnectorHttpClient(NetworkingConfigService networkingConfig) {
     String host =
         networkingConfig
-            .get(Constants.Config.DocsConnector.HOST_PROPERTY)
+            .get(NetworkingConfig.DOCS_CONNECTOR_HOST)
             .orElse(Constants.Config.DocsConnector.DEFAULT_HOST);
     String port =
         networkingConfig
-            .get(Constants.Config.DocsConnector.PORT_PROPERTY)
+            .get(NetworkingConfig.DOCS_CONNECTOR_PORT)
             .orElse(String.valueOf(Constants.Config.DocsConnector.DEFAULT_PORT));
     this.docsConnectorUrl =
         String.format("%s://%s:%s/", Constants.Config.DocsConnector.DEFAULT_PROTOCOL, host, port);

@@ -5,6 +5,7 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.config.FilesServiceConfig.NetworkingConfig;
 import com.zextras.carbonio.message_broker.MessageBrokerClient;
 import com.zextras.carbonio.message_broker.config.enums.Service;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.ApplicationConfigService;
@@ -44,11 +45,11 @@ public class MessageBrokerClientProducer {
   public MessageBrokerClient produceMessageBrokerClient() {
     String host =
         networkingConfig
-            .get(Constants.Config.MessageBroker.HOST_PROPERTY)
+            .get(NetworkingConfig.MESSAGE_BROKER_HOST)
             .orElse(Constants.Config.MessageBroker.DEFAULT_HOST);
     int port =
         networkingConfig
-            .get(Constants.Config.MessageBroker.PORT_PROPERTY)
+            .get(NetworkingConfig.MESSAGE_BROKER_PORT)
             .map(Integer::parseInt)
             .orElse(Constants.Config.MessageBroker.DEFAULT_PORT);
     String username =

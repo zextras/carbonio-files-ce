@@ -50,8 +50,6 @@ public final class Constants {
 
       private UserManagement() {}
 
-      public static final String HOST_PROPERTY = "carbonio.user-management.host";
-      public static final String PORT_PROPERTY = "carbonio.user-management.port";
       public static final String DEFAULT_HOST = "127.78.0.2";
       public static final String DEFAULT_PROTOCOL = "http";
       public static final Integer DEFAULT_PORT = 20001;
@@ -72,8 +70,6 @@ public final class Constants {
 
       private Preview() {}
 
-      public static final String HOST_PROPERTY = "carbonio.preview.host";
-      public static final String PORT_PROPERTY = "carbonio.preview.port";
       public static final String DEFAULT_HOST = "127.78.0.2";
       public static final String DEFAULT_PROTOCOL = "http";
       public static final Integer DEFAULT_PORT = 20003;
@@ -83,8 +79,6 @@ public final class Constants {
 
       private Mailbox() {}
 
-      public static final String HOST_PROPERTY = "carbonio.mailbox.host";
-      public static final String PORT_PROPERTY = "carbonio.mailbox.port";
       public static final String DEFAULT_HOST = "127.78.0.2";
       public static final String DEFAULT_PROTOCOL = "http";
       public static final Integer DEFAULT_PORT = 20004;
@@ -94,8 +88,6 @@ public final class Constants {
 
       private DocsConnector() {}
 
-      public static final String HOST_PROPERTY = "carbonio.docs-connector.host";
-      public static final String PORT_PROPERTY = "carbonio.docs-connector.port";
       public static final String DEFAULT_HOST = "127.78.0.2";
       public static final String DEFAULT_PROTOCOL = "http";
       public static final Integer DEFAULT_PORT = 20005;
@@ -105,8 +97,6 @@ public final class Constants {
 
       private MessageBroker() {}
 
-      public static final String HOST_PROPERTY = "carbonio.message-broker.host";
-      public static final String PORT_PROPERTY = "carbonio.message-broker.port";
       public static final String DEFAULT_HOST = "127.78.0.2";
       public static final String DEFAULT_PROTOCOL = "http";
       public static final Integer DEFAULT_PORT = 20006;
