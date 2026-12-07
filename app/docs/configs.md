@@ -22,7 +22,7 @@ Overridable by `/etc/carbonio/files/config.properties`
 | `quarkus.log.level` | `INFO` | Root log level: OFF, FATAL, ERROR, WARN, INFO, DEBUG, TRACE or ALL |
 | `quarkus.log.console.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %-5p [%c] (%t) %s%e%n` | Format of the console lines (journald); %d{...} sets the date and time |
 | `quarkus.log.file.enabled` | `false` | Enables the log file |
-| `quarkus.log.file.path` | `quarkus.log` | Path of the log file, relative to the working directory of the service unless absolute |
+| `quarkus.log.file.path` | `quarkus.log` | Path of the log file; must be absolute and writable by the user the service runs as, e.g. /var/log/carbonio/files/files.log; the relative default resolves against / and cannot be written |
 | `quarkus.log.file.format` | `%d{yyyy-MM-dd HH:mm:ss,SSS} %h %N[%i] %-5p [%c{3.}] (%t) %s%e%n` | Format of the log file lines; %d{...} sets the date and time |
 | `quarkus.log.file.rotation.max-file-size` | `10M` | Size at which the log file is rotated |
 | `quarkus.log.file.rotation.max-backup-index` | `5` | Number of rotated log files kept |
