@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
   <properties>
     <!-- Keep equal to the root pom's revision/changelist (own parent; .releaserc.json writes both) -->
-    <revision>3.0.17</revision>
+    <revision>3.0.18</revision>
     <changelist>-1</changelist>
 
     <!-- The committed OpenAPI spec to generate the /internal client from (FILTER=path:/internal is
