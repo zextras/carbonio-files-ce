@@ -2,26 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>zextras/infra-renovate-config",
-    "github>zextras/infra-renovate-config:java"
-  ],
-  "separateMultipleMajor": false,
-  "vulnerabilityAlerts": {
-    "groupName": null
-  },
-  "packageRules": [
-    {
-      "description": "Group all patch-level updates into a single PR",
-      "matchUpdateTypes": [
-        "patch"
-      ],
-      "groupName": "all patch updates"
-    },
-    {
-      "description": "Group all minor-level updates into a single PR",
-      "matchUpdateTypes": [
-        "minor"
-      ],
-      "groupName": "all minor updates"
-    }
+    "github>zextras/infra-renovate-config:java",
+    "github>zextras/infra-renovate-config:carbonioPlatform",
+    "github>zextras/infra-renovate-config:groupByUpdateType"
   ]
 }
