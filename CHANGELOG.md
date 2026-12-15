@@ -1,3 +1,10 @@
+## [3.0.20](https://github.com/zextras/carbonio-files-ce/compare/v3.0.19...v3.0.20) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** update all minor updates ([#295](https://github.com/zextras/carbonio-files-ce/issues/295)) ([91f4f97](https://github.com/zextras/carbonio-files-ce/commit/91f4f97bb641aafa3c2bdd204a7ee393da5e7723))
+* **deps:** update all patch updates ([#341](https://github.com/zextras/carbonio-files-ce/issues/341)) ([d89e722](https://github.com/zextras/carbonio-files-ce/commit/d89e72260634a76a50e9bc75858f1ba2847992fd))
+
 ## [3.0.19](https://github.com/zextras/carbonio-files-ce/compare/v3.0.18...v3.0.19) (2026-12-10)
 
 ## [3.0.18](https://github.com/zextras/carbonio-files-ce/compare/v3.0.17...v3.0.18) (2026-12-10)
