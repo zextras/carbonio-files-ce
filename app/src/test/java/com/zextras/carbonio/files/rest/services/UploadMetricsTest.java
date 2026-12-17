@@ -19,7 +19,8 @@ class UploadMetricsTest {
     new UploadMetrics(registry).registerAtStartup(null);
 
     // Then
-    Assertions.assertThat(registry.get("carbonio.files.uploads").tag("uri", "/upload").counter().count())
+    Assertions.assertThat(
+            registry.get("carbonio.files.uploads").tag("uri", "/upload").counter().count())
         .isZero();
     Assertions.assertThat(
             registry.get("carbonio.files.uploads").tag("uri", "/upload/version").counter().count())

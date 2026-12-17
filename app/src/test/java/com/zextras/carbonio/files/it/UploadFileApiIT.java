@@ -86,10 +86,10 @@ class UploadFileApiIT extends AbstractFilesIT {
   }
 
   /**
-   * Reads the current value of the Prometheus {@code carbonio_files_uploads_total{...,uri="/upload",...}}
-   * counter off {@code GET /metrics} (an unauthenticated route, see {@code MetricsApiIT}). Used to
-   * assert a delta rather than an absolute value so the check is order-independent across tests in
-   * this class.
+   * Reads the current value of the Prometheus {@code
+   * carbonio_files_uploads_total{...,uri="/upload",...}} counter off {@code GET /metrics} (an
+   * unauthenticated route, see {@code MetricsApiIT}). Used to assert a delta rather than an
+   * absolute value so the check is order-independent across tests in this class.
    */
   protected static double uploadCounterValue() {
     Response response = RestAssured.given().get("/metrics");

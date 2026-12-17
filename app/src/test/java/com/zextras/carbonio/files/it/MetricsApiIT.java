@@ -27,8 +27,7 @@ class MetricsApiIT extends AbstractFilesIT {
       Pattern.compile("^text/plain;\\s*version=0\\.0\\.4(;.*)?$");
 
   private static final Pattern UPLOADS_SERIES =
-      Pattern.compile(
-          "^carbonio_files_uploads_total\\{[^}]*uri=\"%s\"[^}]*\\}\\s+\\d+(\\.\\d+)?$");
+      Pattern.compile("^carbonio_files_uploads_total\\{[^}]*uri=\"%s\"[^}]*\\}\\s+\\d+(\\.\\d+)?$");
 
   @Test
   void givenNoAuthenticationTheMetricsEndpointShouldServeTheCarbonioMetrics() {
@@ -56,7 +55,8 @@ class MetricsApiIT extends AbstractFilesIT {
   void givenNoAcceptHeaderTheMetricsEndpointShouldStillServeAValidContentType() throws Exception {
     // When
     HttpRequest request =
-        HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/metrics"))
+        HttpRequest.newBuilder(
+                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/metrics"))
             .GET()
             .build();
     HttpResponse<String> response =
