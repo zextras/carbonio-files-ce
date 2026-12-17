@@ -93,10 +93,6 @@ public class BlobService {
   private static final String NODE_NOT_FOUND = "Node not found: ";
   private static final Logger logger = LoggerFactory.getLogger(BlobService.class);
 
-  // P4b: re-added upload counters dropped by P4a; same metric name/tags as the legacy
-  // Guice PrometheusService (files.upload, tagged by service=files and uri=/upload(-version)).
-  private static final String METRIC_UPLOAD = "files.upload";
-
   private final NodeRepository nodeRepository;
   private final NotificationRepository notificationRepository;
   private final FileVersionRepository fileVersionRepository;
@@ -427,7 +423,7 @@ public class BlobService {
       return Optional.empty();
     }
 
-    countUpload("/upload");
+    countUpload(UploadMetrics.URI_UPLOAD);
 
     // P9 CE seam: notify listeners after a successful service-account upload (no user requester
     // entity). CE registers none, so this is a no-op fan-out.
@@ -622,7 +618,7 @@ public class BlobService {
     int version =
         uploadNewVersion(requesterId, blobStream, blobLength, node, mediaType, maxNumberOfVersions);
 
-    countUpload("/upload/version");
+    countUpload(UploadMetrics.URI_UPLOAD_VERSION);
     return Optional.of(version);
   }
 
@@ -787,7 +783,7 @@ public class BlobService {
             version,
             nodeId);
       }
-      countUpload("/upload/version");
+      countUpload(UploadMetrics.URI_UPLOAD_VERSION);
       return Optional.of(version);
     } finally {
       if (!ended) {
@@ -797,7 +793,7 @@ public class BlobService {
   }
 
   private void countUpload(String uri) {
-    meterRegistry.counter(METRIC_UPLOAD, "service", "files", "uri", uri).increment();
+    meterRegistry.counter(UploadMetrics.UPLOADS, "uri", uri).increment();
   }
 
   /** A transfer of ownership meanwhile moved the node: its blobs now live under another account. */

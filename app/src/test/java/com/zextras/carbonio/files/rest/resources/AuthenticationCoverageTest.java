@@ -79,10 +79,8 @@ class AuthenticationCoverageTest {
    *
    * <p>Health checks and metrics scraping ({@code /q/health}, {@code /metrics}) are intentionally
    * NOT in this list: they are served entirely by Quarkus extensions (quarkus-smallrye-health,
-   * quarkus-micrometer-registry-prometheus) with no {@code @Path}-annotated class of our own in
-   * {@link #RESOURCES_PACKAGE} — {@code MetricsAcceptFilter} only tweaks a request header on a
-   * plain Vert.x route and declares no JAX-RS resource method, so this scan never sees it (even
-   * though the scan itself now covers the whole app package, see {@link #APP_PACKAGE}).
+   * carbonio-quarkus-extensions-metrics) with no {@code @Path}-annotated class of our own in
+   * {@link #RESOURCES_PACKAGE}.
    */
   private static final Map<String, Set<String>> ALLOWLIST =
       Map.of(
