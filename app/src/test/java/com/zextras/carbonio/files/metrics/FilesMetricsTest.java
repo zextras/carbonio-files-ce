@@ -16,10 +16,7 @@ class FilesMetricsTest {
 
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final FilesMetrics metrics =
-      new FilesMetrics(
-          registry,
-          mock(NodeRepository.class),
-          new Transactions());
+      new FilesMetrics(registry, mock(NodeRepository.class), new Transactions());
 
   @Test
   void givenAFreshRegistryCreationShouldRegisterBothUploadSeriesAtZero() {

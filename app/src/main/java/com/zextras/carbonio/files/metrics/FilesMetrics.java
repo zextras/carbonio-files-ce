@@ -33,9 +33,7 @@ public class FilesMetrics implements UsageMetrics {
 
   @Inject
   public FilesMetrics(
-      MeterRegistry meterRegistry,
-      NodeRepository nodeRepository,
-      Transactions transactions) {
+      MeterRegistry meterRegistry, NodeRepository nodeRepository, Transactions transactions) {
     this.nodeRepository = nodeRepository;
     this.transactions = transactions;
     this.uploads = meterRegistry.counter(UPLOADS, "uri", URI_UPLOAD);
