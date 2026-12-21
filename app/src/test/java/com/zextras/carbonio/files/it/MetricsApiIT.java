@@ -17,10 +17,10 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code GET /internal/metrics} is an unauthenticated route served by the carbonio-quarkus-extensions
- * metrics extension. Prometheus 3.x refuses a scrape whose Content-Type is not the text format
- * 0.0.4 (or OpenMetrics), so the header is asserted for requests with and without an {@code Accept}
- * header.
+ * {@code GET /internal/metrics} is an unauthenticated route served by the
+ * carbonio-quarkus-extensions metrics extension. Prometheus 3.x refuses a scrape whose Content-Type
+ * is not the text format 0.0.4 (or OpenMetrics), so the header is asserted for requests with and
+ * without an {@code Accept} header.
  */
 class MetricsApiIT extends AbstractFilesIT {
 
