@@ -37,6 +37,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1405,5 +1406,20 @@ public class NodeRepositoryImpl implements NodeRepository {
     public List<Object> cursor = new ArrayList<>();
 
     public PageToken() {}
+  }
+
+  @Override
+  public Map<NodeType, Long> countByType() {
+    Map<NodeType, Long> counts = new EnumMap<>(NodeType.class);
+    entityManager
+        .createQuery(
+            "select n.mNodeType, count(n) from Node n where n.mNodeType <> :root"
+                + " group by n.mNodeType",
+            Object[].class)
+        .setParameter("root", NodeType.ROOT)
+        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .getResultList()
+        .forEach(row -> counts.put((NodeType) row[0], (Long) row[1]));
+    return counts;
   }
 }

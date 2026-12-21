@@ -44,7 +44,21 @@ class MetricsApiIT extends AbstractFilesIT {
         .anyMatch(line -> matchesUploadsSeries(line, "/upload/version"))
         .anyMatch(line -> line.startsWith("process_resident_memory_bytes"))
         .anyMatch(line -> line.startsWith("jvm_memory_used_bytes"))
-        .anyMatch(line -> line.startsWith("jvm_threads_live_threads"));
+        .anyMatch(line -> line.startsWith("jvm_threads_live_threads"))
+        .anyMatch(line -> line.startsWith("agroal_active_count{datasource=\"default\""))
+        .anyMatch(line -> line.startsWith("agroal_acquire_count_total{datasource=\"default\""))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
+        .anyMatch(
+            line ->
+                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""))
+        .anyMatch(
+            line ->
+                line.startsWith("carbonio_usage_files_public_links{")
+                    && line.contains("state=\"active\""))
+        .anyMatch(
+            line ->
+                line.startsWith("carbonio_usage_files_public_links{")
+                    && line.contains("state=\"expired\""));
     Assertions.assertThat(body.lines())
         .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
         .allMatch(line -> line.contains("service=\"carbonio-files\""));
