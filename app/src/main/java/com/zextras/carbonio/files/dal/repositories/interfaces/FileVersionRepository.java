@@ -150,7 +150,4 @@ public interface FileVersionRepository {
    */
   Map<String, List<FileVersion>> getFileVersionsRelatedToNodesHavingVersionsGreaterThan(
       int maxNumberOfVersions);
-
-  /** Total size in bytes of every stored version of every file. */
-  long sumSizes();
 }

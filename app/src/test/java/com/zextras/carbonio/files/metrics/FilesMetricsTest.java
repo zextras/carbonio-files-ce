@@ -7,8 +7,6 @@ package com.zextras.carbonio.files.metrics;
 import static org.mockito.Mockito.mock;
 
 import com.zextras.carbonio.files.dal.repositories.impl.Transactions;
-import com.zextras.carbonio.files.dal.repositories.interfaces.FileVersionRepository;
-import com.zextras.carbonio.files.dal.repositories.interfaces.LinkRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.assertj.core.api.Assertions;
@@ -21,8 +19,6 @@ class FilesMetricsTest {
       new FilesMetrics(
           registry,
           mock(NodeRepository.class),
-          mock(FileVersionRepository.class),
-          mock(LinkRepository.class),
           new Transactions());
 
   @Test
