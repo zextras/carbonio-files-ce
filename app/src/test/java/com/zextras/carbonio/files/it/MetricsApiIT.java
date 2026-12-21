@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -40,6 +42,8 @@ class MetricsApiIT extends AbstractFilesIT {
   @BeforeAll
   static void registerUser() {
     FilesStackTestResource.getUserManagementService().registerToken("fake-token", USER_ID);
+    FilesStackTestResource.getUserManagementService()
+        .registerToken("fake-token-b", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
   }
 
   @Test
@@ -70,7 +74,10 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(body.lines())
         .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
         .allMatch(line -> line.contains("service=\"carbonio-files\""));
-    Assertions.assertThat(body).doesNotContain("files_upload_total").doesNotContain("uri=\"/upload");
+    Assertions.assertThat(body).doesNotContain("files_upload_total");
+    Assertions.assertThat(body.lines())
+        .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
+        .noneMatch(line -> line.contains("uri="));
   }
 
   @Test
@@ -182,6 +189,84 @@ class MetricsApiIT extends AbstractFilesIT {
 
     Assertions.assertThat(sharesGranted("share")).isEqualTo(granted + 1);
     Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
+  }
+
+  @Test
+  void givenACollaborationLinkOnlyTheInviteeShouldCountAsAnInviteGrant() {
+    String nodeId = seedFolder("invitedFolder", LOCAL_ROOT, COOKIE);
+    String url = createCollaborationLinkUrl(nodeId);
+    String invitationId = url.substring(url.length() - 8);
+    double invited = sharesGranted("invite");
+
+    Response ownerClick =
+        RestAssured.given().redirects().follow(false).header("Cookie", COOKIE).get("/invite/" + invitationId);
+    Assertions.assertThat(ownerClick.getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
+
+    Response inviteeClick =
+        RestAssured.given()
+            .redirects()
+            .follow(false)
+            .header("Cookie", "ZM_AUTH_TOKEN=fake-token-b")
+            .get("/invite/" + invitationId);
+    Assertions.assertThat(inviteeClick.getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited + 1);
+  }
+
+  @Test
+  void givenInternalAndPublicTransfersTheirOwnSeriesShouldGrow() {
+    double internalUploads = uploads("new", "internal");
+    double internalDownloads = downloads("internal", "single");
+    double publicDownloads = downloads("public_link", "single");
+    double userDownloads = downloads("user", "single");
+
+    Response internalUpload =
+        RestAssured.given()
+            .header("Filename", Base64.getEncoder().encodeToString("internal.txt".getBytes(StandardCharsets.UTF_8)))
+            .body("internal".getBytes(StandardCharsets.UTF_8))
+            .post("/internal/accounts/" + USER_ID + "/upload");
+    Assertions.assertThat(internalUpload.getStatusCode()).isEqualTo(200);
+    String nodeId = internalUpload.jsonPath().getString("nodeId");
+    Assertions.assertThat(
+            RestAssured.given().get("/internal/accounts/" + USER_ID + "/download/" + nodeId).getStatusCode())
+        .isEqualTo(200);
+
+    String mutation =
+        GraphqlCommandBuilder.aMutationBuilder("createLink")
+            .withString("node_id", nodeId)
+            .withWantedResultFormat("{ url }")
+            .build();
+    String url = graphql(mutation, COOKIE).jsonPath().getString("data.createLink.url");
+    String publicId = url.substring(url.length() - 50);
+    Assertions.assertThat(RestAssured.given().get("/link/" + publicId).getStatusCode()).isEqualTo(200);
+
+    Assertions.assertThat(uploads("new", "internal")).isEqualTo(internalUploads + 1);
+    Assertions.assertThat(downloads("internal", "single")).isEqualTo(internalDownloads + 1);
+    Assertions.assertThat(downloads("public_link", "single")).isEqualTo(publicDownloads + 1);
+    Assertions.assertThat(downloads("user", "single")).isEqualTo(userDownloads);
+  }
+
+  @Test
+  void givenAMultipleDownloadTheUserZipSeriesShouldGrow() {
+    String nodeId = seedFile("zip.txt", LOCAL_ROOT, "zip".getBytes(StandardCharsets.UTF_8), COOKIE);
+    double zip = downloads("user", "zip");
+    double single = downloads("user", "single");
+
+    Response response = downloadMultiple(List.of(nodeId), COOKIE);
+
+    Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(downloads("user", "zip")).isEqualTo(zip + 1);
+    Assertions.assertThat(downloads("user", "single")).isEqualTo(single);
+  }
+
+  private static String createCollaborationLinkUrl(String nodeId) {
+    String mutation =
+        GraphqlCommandBuilder.aMutationBuilder("createCollaborationLink")
+            .withString("node_id", nodeId)
+            .withEnumLiteral("permission", "READ_ONLY")
+            .withWantedResultFormat("{ url }")
+            .build();
+    return graphql(mutation, COOKIE).jsonPath().getString("data.createCollaborationLink.url");
   }
 
   private static double uploads(String kind, String source) {
