@@ -9,8 +9,8 @@ import com.zextras.carbonio.files.dal.dao.ebean.ACL;
 import com.zextras.carbonio.files.dal.dao.ebean.FileVersion;
 import com.zextras.carbonio.files.dal.dao.ebean.Link;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
-import com.zextras.carbonio.files.dal.dao.ebean.Share;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeType;
+import com.zextras.carbonio.files.dal.dao.ebean.Share;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageGauges;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -88,7 +88,8 @@ class FilesUsageGaugesTest {
             () -> {
               String visible = node(visibleOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
               node(trashedTopOwner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
-              String trashedFolder = node(trashedChildOwner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
+              String trashedFolder =
+                  node(trashedChildOwner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
               node(
                   trashedChildOwner,
                   NodeType.TEXT,
@@ -100,10 +101,35 @@ class FilesUsageGaugesTest {
               entityManager.persist(version(visible, recentEditor, now, 1, 100));
               entityManager.persist(version(visible, oldEditor, old, 2, 50));
               entityManager.persist(version(visible, recentEditor, now, 3, 1000));
-              entityManager.persist(new Share(visible, "t1", ACL.decode(ACL.SharePermission.READ_ONLY), now, true, false, null));
-              entityManager.persist(new Share(visible, "t2", ACL.decode(ACL.SharePermission.READ_AND_WRITE), now, true, true, null));
-              entityManager.persist(new Share(visible, "t3", ACL.decode((short) 2), now, true, false, null));
-              entityManager.persist(new Share(visible, "t4", ACL.decode(ACL.SharePermission.READ_ONLY), now, false, false, null));
+              entityManager.persist(
+                  new Share(
+                      visible,
+                      "t1",
+                      ACL.decode(ACL.SharePermission.READ_ONLY),
+                      now,
+                      true,
+                      false,
+                      null));
+              entityManager.persist(
+                  new Share(
+                      visible,
+                      "t2",
+                      ACL.decode(ACL.SharePermission.READ_AND_WRITE),
+                      now,
+                      true,
+                      true,
+                      null));
+              entityManager.persist(
+                  new Share(visible, "t3", ACL.decode((short) 2), now, true, false, null));
+              entityManager.persist(
+                  new Share(
+                      visible,
+                      "t4",
+                      ACL.decode(ACL.SharePermission.READ_ONLY),
+                      now,
+                      false,
+                      false,
+                      null));
               entityManager.persist(link(visible, null, null));
               entityManager.persist(link(visible, now + 3_600_000, "code"));
               entityManager.persist(link(visible, now - 3_600_000, null));
@@ -183,11 +209,11 @@ class FilesUsageGaugesTest {
   }
 
   private void node(NodeType type) {
-    node(
-        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", type, "LOCAL_ROOT", "LOCAL_ROOT", false);
+    node("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", type, "LOCAL_ROOT", "LOCAL_ROOT", false);
   }
 
-  private String node(String owner, NodeType type, String parent, String ancestors, boolean hidden) {
+  private String node(
+      String owner, NodeType type, String parent, String ancestors, boolean hidden) {
     String id = UUID.randomUUID().toString();
     long now = System.currentTimeMillis();
     entityManager.persist(
@@ -197,7 +223,8 @@ class FilesUsageGaugesTest {
     return id;
   }
 
-  private static FileVersion version(String nodeId, String editor, long timestamp, int version, long size) {
+  private static FileVersion version(
+      String nodeId, String editor, long timestamp, int version, long size) {
     return new FileVersion(nodeId, editor, timestamp, version, "text/plain", size, "d", false);
   }
 

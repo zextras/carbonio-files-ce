@@ -87,15 +87,17 @@ class UploadFileApiIT extends AbstractFilesIT {
 
   /**
    * Reads the current value of the Prometheus {@code
-   * carbonio_files_uploads_total{...,kind="new",source="user",...}} counter off {@code GET /metrics} (an
-   * unauthenticated route, see {@code MetricsApiIT}). Used to assert a delta rather than an
-   * absolute value so the check is order-independent across tests in this class.
+   * carbonio_files_uploads_total{...,kind="new",source="user",...}} counter off {@code GET
+   * /metrics} (an unauthenticated route, see {@code MetricsApiIT}). Used to assert a delta rather
+   * than an absolute value so the check is order-independent across tests in this class.
    */
   protected static double uploadCounterValue() {
     Response response = RestAssured.given().get("/internal/metrics");
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
     for (String line : response.getBody().asString().split("\n")) {
-      if (line.startsWith("carbonio_files_uploads_total") && line.contains("kind=\"new\"") && line.contains("source=\"user\"")) {
+      if (line.startsWith("carbonio_files_uploads_total")
+          && line.contains("kind=\"new\"")
+          && line.contains("source=\"user\"")) {
         String[] tokens = line.trim().split("\\s+");
         return Double.parseDouble(tokens[tokens.length - 1]);
       }

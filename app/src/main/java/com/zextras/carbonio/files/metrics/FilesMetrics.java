@@ -114,8 +114,7 @@ public class FilesMetrics implements UsageMetrics {
             .computeIfAbsent(source, s -> new EnumMap<>(DownloadScope.class))
             .put(
                 scope,
-                meterRegistry.counter(
-                    DOWNLOADS, "source", label(source), "scope", label(scope)));
+                meterRegistry.counter(DOWNLOADS, "source", label(source), "scope", label(scope)));
       }
     }
     for (ShareOrigin origin : ShareOrigin.values()) {
@@ -215,8 +214,7 @@ public class FilesMetrics implements UsageMetrics {
     }
     for (LinkRepository.LinkCount count : counts) {
       byLabels.merge(
-          List.of(
-              count.expired() ? "expired" : "active", String.valueOf(count.protectedByCode())),
+          List.of(count.expired() ? "expired" : "active", String.valueOf(count.protectedByCode())),
           count.count(),
           Long::sum);
     }

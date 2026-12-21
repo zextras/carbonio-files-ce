@@ -126,7 +126,8 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
         .stream()
             .map(
                 row ->
-                    new LinkCount((Boolean) row[0], (Boolean) row[1], ((Number) row[2]).longValue()))
+                    new LinkCount(
+                        (Boolean) row[0], (Boolean) row[1], ((Number) row[2]).longValue()))
             .toList();
   }
 }

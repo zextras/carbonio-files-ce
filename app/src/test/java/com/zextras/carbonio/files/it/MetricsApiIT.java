@@ -11,10 +11,10 @@ import com.zextras.carbonio.files.it.support.AbstractFilesIT;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -57,15 +57,45 @@ class MetricsApiIT extends AbstractFilesIT {
 
     String body = response.getBody().asString();
     Assertions.assertThat(body.lines())
-        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"new\"", "source=\"user\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"version\"", "source=\"internal\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"overwrite\"", "source=\"user\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_uploaded_bytes_total", "kind=\"new\"", "source=\"internal\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"user\"", "scope=\"zip\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"public_link\"", "scope=\"single\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"internal\"", "scope=\"zip\""))
+        .anyMatch(
+            line ->
+                isSeries(line, "carbonio_files_uploads_total", "kind=\"new\"", "source=\"user\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_files_uploads_total",
+                    "kind=\"version\"",
+                    "source=\"internal\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line, "carbonio_files_uploads_total", "kind=\"overwrite\"", "source=\"user\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_files_uploaded_bytes_total",
+                    "kind=\"new\"",
+                    "source=\"internal\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line, "carbonio_files_downloads_total", "source=\"user\"", "scope=\"zip\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_files_downloads_total",
+                    "source=\"public_link\"",
+                    "scope=\"single\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line, "carbonio_files_downloads_total", "source=\"internal\"", "scope=\"zip\""))
         .anyMatch(line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"share\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"invite\""))
+        .anyMatch(
+            line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"invite\""))
         .anyMatch(line -> line.startsWith("process_resident_memory_bytes"))
         .anyMatch(line -> line.startsWith("jvm_memory_used_bytes"))
         .anyMatch(line -> line.startsWith("jvm_threads_live_threads"))
@@ -149,12 +179,15 @@ class MetricsApiIT extends AbstractFilesIT {
 
   @Test
   void givenANewVersionAndAnOverwriteTheirUserSeriesShouldGrow() {
-    String nodeId = seedFile("versions.txt", LOCAL_ROOT, "v1".getBytes(StandardCharsets.UTF_8), COOKIE);
+    String nodeId =
+        seedFile("versions.txt", LOCAL_ROOT, "v1".getBytes(StandardCharsets.UTF_8), COOKIE);
     double versions = uploads("version", "user");
     double overwrites = uploads("overwrite", "user");
 
-    Response version = uploadVersion(nodeId, "v2".getBytes(StandardCharsets.UTF_8), "versions.txt", false, COOKIE);
-    Response overwrite = uploadVersion(nodeId, "v3".getBytes(StandardCharsets.UTF_8), "versions.txt", true, COOKIE);
+    Response version =
+        uploadVersion(nodeId, "v2".getBytes(StandardCharsets.UTF_8), "versions.txt", false, COOKIE);
+    Response overwrite =
+        uploadVersion(nodeId, "v3".getBytes(StandardCharsets.UTF_8), "versions.txt", true, COOKIE);
 
     Assertions.assertThat(version.getStatusCode()).isEqualTo(200);
     Assertions.assertThat(overwrite.getStatusCode()).isEqualTo(200);
@@ -164,12 +197,14 @@ class MetricsApiIT extends AbstractFilesIT {
 
   @Test
   void givenADownloadOnlyTheUserSingleSeriesShouldGrow() {
-    String nodeId = seedFile("download.txt", LOCAL_ROOT, "content".getBytes(StandardCharsets.UTF_8), COOKIE);
+    String nodeId =
+        seedFile("download.txt", LOCAL_ROOT, "content".getBytes(StandardCharsets.UTF_8), COOKIE);
     double single = downloads("user", "single");
     double zip = downloads("user", "zip");
 
     Response response = download(nodeId, COOKIE);
-    Response check = RestAssured.given().header("Cookie", COOKIE).get("/download/" + nodeId + "/check");
+    Response check =
+        RestAssured.given().header("Cookie", COOKIE).get("/download/" + nodeId + "/check");
     Response missing = download(UUID.randomUUID().toString(), COOKIE);
 
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
@@ -185,7 +220,8 @@ class MetricsApiIT extends AbstractFilesIT {
     double granted = sharesGranted("share");
     double invited = sharesGranted("invite");
 
-    seedShare(nodeId, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", ACL.SharePermission.READ_ONLY, COOKIE);
+    seedShare(
+        nodeId, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", ACL.SharePermission.READ_ONLY, COOKIE);
 
     Assertions.assertThat(sharesGranted("share")).isEqualTo(granted + 1);
     Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
@@ -199,7 +235,11 @@ class MetricsApiIT extends AbstractFilesIT {
     double invited = sharesGranted("invite");
 
     Response ownerClick =
-        RestAssured.given().redirects().follow(false).header("Cookie", COOKIE).get("/invite/" + invitationId);
+        RestAssured.given()
+            .redirects()
+            .follow(false)
+            .header("Cookie", COOKIE)
+            .get("/invite/" + invitationId);
     Assertions.assertThat(ownerClick.getStatusCode()).isEqualTo(307);
     Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
 
@@ -222,13 +262,17 @@ class MetricsApiIT extends AbstractFilesIT {
 
     Response internalUpload =
         RestAssured.given()
-            .header("Filename", Base64.getEncoder().encodeToString("internal.txt".getBytes(StandardCharsets.UTF_8)))
+            .header(
+                "Filename",
+                Base64.getEncoder().encodeToString("internal.txt".getBytes(StandardCharsets.UTF_8)))
             .body("internal".getBytes(StandardCharsets.UTF_8))
             .post("/internal/accounts/" + USER_ID + "/upload");
     Assertions.assertThat(internalUpload.getStatusCode()).isEqualTo(200);
     String nodeId = internalUpload.jsonPath().getString("nodeId");
     Assertions.assertThat(
-            RestAssured.given().get("/internal/accounts/" + USER_ID + "/download/" + nodeId).getStatusCode())
+            RestAssured.given()
+                .get("/internal/accounts/" + USER_ID + "/download/" + nodeId)
+                .getStatusCode())
         .isEqualTo(200);
 
     String mutation =
@@ -238,7 +282,8 @@ class MetricsApiIT extends AbstractFilesIT {
             .build();
     String url = graphql(mutation, COOKIE).jsonPath().getString("data.createLink.url");
     String publicId = url.substring(url.length() - 50);
-    Assertions.assertThat(RestAssured.given().get("/link/" + publicId).getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(RestAssured.given().get("/link/" + publicId).getStatusCode())
+        .isEqualTo(200);
 
     Assertions.assertThat(uploads("new", "internal")).isEqualTo(internalUploads + 1);
     Assertions.assertThat(downloads("internal", "single")).isEqualTo(internalDownloads + 1);
@@ -270,15 +315,20 @@ class MetricsApiIT extends AbstractFilesIT {
   }
 
   private static double uploads(String kind, String source) {
-    return seriesValue("carbonio_files_uploads_total", "kind=\"" + kind + "\"", "source=\"" + source + "\"");
+    return seriesValue(
+        "carbonio_files_uploads_total", "kind=\"" + kind + "\"", "source=\"" + source + "\"");
   }
 
   private static double uploadedBytes(String kind, String source) {
-    return seriesValue("carbonio_files_uploaded_bytes_total", "kind=\"" + kind + "\"", "source=\"" + source + "\"");
+    return seriesValue(
+        "carbonio_files_uploaded_bytes_total",
+        "kind=\"" + kind + "\"",
+        "source=\"" + source + "\"");
   }
 
   private static double downloads(String source, String scope) {
-    return seriesValue("carbonio_files_downloads_total", "source=\"" + source + "\"", "scope=\"" + scope + "\"");
+    return seriesValue(
+        "carbonio_files_downloads_total", "source=\"" + source + "\"", "scope=\"" + scope + "\"");
   }
 
   private static double sharesGranted(String origin) {
