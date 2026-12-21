@@ -17,7 +17,7 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code GET /metrics} is an unauthenticated route served by the carbonio-quarkus-extensions
+ * {@code GET /internal/metrics} is an unauthenticated route served by the carbonio-quarkus-extensions
  * metrics extension. Prometheus 3.x refuses a scrape whose Content-Type is not the text format
  * 0.0.4 (or OpenMetrics), so the header is asserted for requests with and without an {@code Accept}
  * header.
@@ -33,7 +33,7 @@ class MetricsApiIT extends AbstractFilesIT {
   @Test
   void givenNoAuthenticationTheMetricsEndpointShouldServeTheCarbonioMetrics() {
     // When
-    Response response = RestAssured.given().get("/metrics");
+    Response response = RestAssured.given().get("/internal/metrics");
 
     // Then
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
@@ -60,7 +60,7 @@ class MetricsApiIT extends AbstractFilesIT {
     AssertionError last;
     do {
       try {
-        assertUsageGauges(RestAssured.given().get("/metrics").getBody().asString());
+        assertUsageGauges(RestAssured.given().get("/internal/metrics").getBody().asString());
         return;
       } catch (AssertionError e) {
         last = e;
@@ -91,7 +91,7 @@ class MetricsApiIT extends AbstractFilesIT {
     // When
     HttpRequest request =
         HttpRequest.newBuilder(
-                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/metrics"))
+                URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/internal/metrics"))
             .GET()
             .build();
     HttpResponse<String> response =

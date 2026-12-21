@@ -22,7 +22,7 @@ class SchedulerMetricsTest {
   void givenAScheduledMethodRunTheSchedulerTimerShouldBeExported() {
     purgeService.scheduledReservationPurge();
 
-    String body = RestAssured.given().get("/metrics").getBody().asString();
+    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
     Assertions.assertThat(body.lines())
         .anyMatch(
             l ->

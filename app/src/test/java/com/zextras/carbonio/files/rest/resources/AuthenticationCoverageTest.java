@@ -77,7 +77,7 @@ class AuthenticationCoverageTest {
    *       /internal/upload} / gRPC {@code FilesGrpcService} contract — see the classes' javadocs).
    * </ul>
    *
-   * <p>Health checks and metrics scraping ({@code /q/health}, {@code /metrics}) are intentionally
+   * <p>Health checks and metrics scraping ({@code /q/health}, {@code /internal/metrics}) are intentionally
    * NOT in this list: they are served entirely by Quarkus extensions (quarkus-smallrye-health,
    * carbonio-quarkus-extensions-metrics) with no {@code @Path}-annotated class of our own in {@link
    * #RESOURCES_PACKAGE}.
