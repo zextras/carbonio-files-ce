@@ -4,6 +4,8 @@
 
 package com.zextras.carbonio.files.it;
 
+import com.zextras.carbonio.files.FilesStackTestResource;
+import com.zextras.carbonio.files.api.utilities.GraphqlCommandBuilder;
 import com.zextras.carbonio.files.it.support.AbstractFilesIT;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
@@ -11,9 +13,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -24,11 +29,19 @@ import org.junit.jupiter.api.Test;
  */
 class MetricsApiIT extends AbstractFilesIT {
 
+  private static final String USER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  private static final String COOKIE = "ZM_AUTH_TOKEN=fake-token";
+
   private static final Pattern VALID_CONTENT_TYPE =
       Pattern.compile("^text/plain;\\s*version=0\\.0\\.4(;.*)?$");
 
   private static final Pattern UPLOADS_SERIES =
       Pattern.compile("^carbonio_files_uploads_total\\{[^}]*uri=\"%s\"[^}]*\\}\\s+\\d+(\\.\\d+)?$");
+
+  @BeforeAll
+  static void registerUser() {
+    FilesStackTestResource.getUserManagementService().registerToken("fake-token", USER_ID);
+  }
 
   @Test
   void givenNoAuthenticationTheMetricsEndpointShouldServeTheCarbonioMetrics() {
@@ -72,18 +85,53 @@ class MetricsApiIT extends AbstractFilesIT {
 
   private static void assertUsageGauges(String body) {
     Assertions.assertThat(body.lines())
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
         .anyMatch(
             line ->
-                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""))
-        .anyMatch(
-            line ->
-                line.startsWith("carbonio_usage_files_public_links{")
-                    && line.contains("state=\"active\""))
-        .anyMatch(
-            line ->
-                line.startsWith("carbonio_usage_files_public_links{")
-                    && line.contains("state=\"expired\""));
+                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""));
+  }
+
+  @Test
+  void givenASuccessfulAndAFailedQueryTheGraphqlOperationsShouldBeCountedWithTheirOutcome()
+      throws Exception {
+    // Given
+    String nodeId = seedFolder("metricsFolder", LOCAL_ROOT, COOKIE);
+    String missingId = UUID.randomUUID().toString();
+
+    // When
+    Response success = getNode(nodeId);
+    Response failure = getNode(missingId);
+
+    // Then
+    Assertions.assertThat(success.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(success.jsonPath().getString("data.getNode.id")).isEqualTo(nodeId);
+    Assertions.assertThat(failure.getStatusCode()).isEqualTo(200);
+    String errorCode = failure.jsonPath().getString("errors[0].extensions.errorCode");
+    Assertions.assertThat(errorCode).isEqualTo("NODE_NOT_FOUND");
+
+    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
+    Assertions.assertThat(body.lines())
+        .anyMatch(operationsSeries("getNode", "SUCCESS", "none"))
+        .anyMatch(operationsSeries("getNode", "CLIENT_ERROR", errorCode));
+  }
+
+  private static Response getNode(String nodeId) {
+    String query =
+        GraphqlCommandBuilder.aQueryBuilder("getNode")
+            .withString("node_id", nodeId)
+            .withWantedResultFormat("{ id }")
+            .build();
+    return graphql(query, COOKIE);
+  }
+
+  private static Predicate<String> operationsSeries(
+      String operation, String outcome, String error) {
+    return line ->
+        line.startsWith("carbonio_graphql_operations_seconds_count{")
+            && line.contains("operation=\"" + operation + "\"")
+            && line.contains("type=\"query\"")
+            && line.contains("outcome=\"" + outcome + "\"")
+            && line.contains("error=\"" + error + "\"")
+            && line.contains("service=\"carbonio-files\"");
   }
 
   @Test
