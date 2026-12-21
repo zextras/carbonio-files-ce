@@ -192,7 +192,6 @@ List of third-party dependencies grouped by their license type.
 
         * Vert.x Auth Common (io.vertx:vertx-auth-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-auth-parent/vertx-auth-common)
         * Vert.x Bridge Common (io.vertx:vertx-bridge-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-bridge-common)
-        * Vert.x Codegen (io.vertx:vertx-codegen:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-codegen)
         * Vert.x URI Template (io.vertx:vertx-uri-template:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-uri-template)
         * Vert.x Web Common (io.vertx:vertx-web-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-web-parent/vertx-web-common)
 
@@ -259,7 +258,6 @@ List of third-party dependencies grouped by their license type.
 
         * AOP alliance (aopalliance:aopalliance:1.0 - http://aopalliance.sourceforge.net)
         * JBoss Transaction SPI (org.jboss:jboss-transaction-spi:8.0.0.Final - http://www.jboss.org)
-
 
     The Apache License, Version 2.0:
 
@@ -353,7 +351,6 @@ List of third-party dependencies grouped by their license type.
         * Vavr Match (io.vavr:vavr-match:0.11.0 - https://vavr.io)
         * Vert.x Auth Common (io.vertx:vertx-auth-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-auth-parent/vertx-auth-common)
         * Vert.x Bridge Common (io.vertx:vertx-bridge-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-bridge-common)
-        * Vert.x Codegen (io.vertx:vertx-codegen:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-codegen)
         * Vert.x Core (io.vertx:vertx-core:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-core)
         * Vert.x URI Template (io.vertx:vertx-uri-template:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-uri-template)
         * Vert.x Web (io.vertx:vertx-web:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-web-parent/vertx-web)
