@@ -15,7 +15,6 @@ import jakarta.transaction.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -103,21 +102,5 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
   @Override
   public Integer getLinkCountByNode(Node node) {
     return (int) count("nodeId", node.getId());
-  }
-
-  @Override
-  public Map<String, Long> countByState(long nowMillis) {
-    Object[] row =
-        getEntityManager()
-            .createQuery(
-                "select count(l), coalesce(sum(case when l.expiresAt <= :now then 1 else 0 end), 0)"
-                    + " from Link l",
-                Object[].class)
-            .setParameter("now", nowMillis)
-            .setHint("jakarta.persistence.query.timeout", 10_000)
-            .getSingleResult();
-    long total = (Long) row[0];
-    long expired = ((Number) row[1]).longValue();
-    return Map.of("active", total - expired, "expired", expired);
   }
 }
