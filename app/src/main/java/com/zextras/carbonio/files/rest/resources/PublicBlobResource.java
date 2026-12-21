@@ -12,6 +12,9 @@ import com.zextras.carbonio.files.config.TransferPool;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.exceptions.AccessCodeRequiredException;
 import com.zextras.carbonio.files.exceptions.BadRequestException;
+import com.zextras.carbonio.files.metrics.FilesMetrics;
+import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.services.BlobService.ZipDownload;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -68,9 +71,12 @@ public class PublicBlobResource {
 
   private final BlobService blobService;
   private final TransferPool transferPool;
+  private final FilesMetrics filesMetrics;
 
   @Inject
-  public PublicBlobResource(BlobService blobService, TransferPool transferPool) {
+  public PublicBlobResource(
+      BlobService blobService, TransferPool transferPool, FilesMetrics filesMetrics) {
+    this.filesMetrics = filesMetrics;
     this.blobService = blobService;
     this.transferPool = transferPool;
   }
@@ -143,6 +149,7 @@ public class PublicBlobResource {
             () ->
                 new NoSuchElementException(
                     "The link and/or the node associated to it does not exist: " + publicLinkId));
+    filesMetrics.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.SINGLE);
     return TransferStreaming.streamBlob(blob, resp, transferPool.get());
   }
 
@@ -177,6 +184,7 @@ public class PublicBlobResource {
                     new NoSuchElementException(
                         "The file does not exist or it is not contained on a public folder: "
                             + nodeId));
+    filesMetrics.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.SINGLE);
     return TransferStreaming.streamBlob(blob, resp, transferPool.get());
   }
 
@@ -238,6 +246,7 @@ public class PublicBlobResource {
             .downloadPublicMultiple(nodeIds, nodeLinkId, accessCode)
             .orElseThrow(
                 () -> new NoSuchElementException("Nodes not accessible with provided link"));
+    filesMetrics.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.ZIP);
     return TransferStreaming.streamZip(zip, blobService, resp, transferPool.get());
   }
 

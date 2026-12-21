@@ -43,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
     <revision>3.0.22</revision>
     <changelist>-1</changelist>
 
-    <carbonio-quarkus-extensions.version>1.18.2-214.a663bc7b-SNAPSHOT</carbonio-quarkus-extensions.version>
+    <carbonio-quarkus-extensions.version>1.18.2-216.3798554d-SNAPSHOT</carbonio-quarkus-extensions.version>
     <!-- P6e: user-management REST client SDK (UserRepositoryImpl co-requisite). Replaces the
          retired carbonio-user-management-grpc-sdk now that files-ce is 100% gRPC-free. -->
     <carbonio-user-management-rest-sdk.version>1.4.14</carbonio-user-management-rest-sdk.version>

@@ -6,10 +6,12 @@ package com.zextras.carbonio.files.it;
 
 import com.zextras.carbonio.files.FilesStackTestResource;
 import com.zextras.carbonio.files.api.utilities.GraphqlCommandBuilder;
+import com.zextras.carbonio.files.dal.dao.ebean.ACL;
 import com.zextras.carbonio.files.it.support.AbstractFilesIT;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -35,9 +37,6 @@ class MetricsApiIT extends AbstractFilesIT {
   private static final Pattern VALID_CONTENT_TYPE =
       Pattern.compile("^text/plain;\\s*version=0\\.0\\.4(;.*)?$");
 
-  private static final Pattern UPLOADS_SERIES =
-      Pattern.compile("^carbonio_files_uploads_total\\{[^}]*uri=\"%s\"[^}]*\\}\\s+\\d+(\\.\\d+)?$");
-
   @BeforeAll
   static void registerUser() {
     FilesStackTestResource.getUserManagementService().registerToken("fake-token", USER_ID);
@@ -54,8 +53,15 @@ class MetricsApiIT extends AbstractFilesIT {
 
     String body = response.getBody().asString();
     Assertions.assertThat(body.lines())
-        .anyMatch(line -> matchesUploadsSeries(line, "/upload"))
-        .anyMatch(line -> matchesUploadsSeries(line, "/upload/version"))
+        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"new\"", "source=\"user\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"version\"", "source=\"internal\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_uploads_total", "kind=\"overwrite\"", "source=\"user\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_uploaded_bytes_total", "kind=\"new\"", "source=\"internal\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"user\"", "scope=\"zip\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"public_link\"", "scope=\"single\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_downloads_total", "source=\"internal\"", "scope=\"zip\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"share\""))
+        .anyMatch(line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"invite\""))
         .anyMatch(line -> line.startsWith("process_resident_memory_bytes"))
         .anyMatch(line -> line.startsWith("jvm_memory_used_bytes"))
         .anyMatch(line -> line.startsWith("jvm_threads_live_threads"))
@@ -64,7 +70,7 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(body.lines())
         .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
         .allMatch(line -> line.contains("service=\"carbonio-files\""));
-    Assertions.assertThat(body).doesNotContain("files_upload_total");
+    Assertions.assertThat(body).doesNotContain("files_upload_total").doesNotContain("uri=\"/upload");
   }
 
   @Test
@@ -87,7 +93,132 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(body.lines())
         .anyMatch(
             line ->
-                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""));
+                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_owners{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last30d{"))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_usage_files_shares",
+                    "permission=\"read_write_and_share\"",
+                    "origin=\"invite\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_usage_files_shares",
+                    "permission=\"other\"",
+                    "origin=\"share\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_usage_files_public_links",
+                    "state=\"expired\"",
+                    "protected=\"true\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line,
+                    "carbonio_usage_files_public_links",
+                    "state=\"active\"",
+                    "protected=\"false\""));
+  }
+
+  @Test
+  void givenAnUploadTheUserNewUploadSeriesAndTheUploadedBytesShouldGrow() {
+    double uploads = uploads("new", "user");
+    double bytes = uploadedBytes("new", "user");
+    byte[] content = "hello metrics".getBytes(StandardCharsets.UTF_8);
+
+    Response response = upload(null, null, content, "metrics.txt", COOKIE);
+
+    Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(uploads("new", "user")).isEqualTo(uploads + 1);
+    Assertions.assertThat(uploadedBytes("new", "user")).isEqualTo(bytes + content.length);
+  }
+
+  @Test
+  void givenANewVersionAndAnOverwriteTheirUserSeriesShouldGrow() {
+    String nodeId = seedFile("versions.txt", LOCAL_ROOT, "v1".getBytes(StandardCharsets.UTF_8), COOKIE);
+    double versions = uploads("version", "user");
+    double overwrites = uploads("overwrite", "user");
+
+    Response version = uploadVersion(nodeId, "v2".getBytes(StandardCharsets.UTF_8), "versions.txt", false, COOKIE);
+    Response overwrite = uploadVersion(nodeId, "v3".getBytes(StandardCharsets.UTF_8), "versions.txt", true, COOKIE);
+
+    Assertions.assertThat(version.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(overwrite.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(uploads("version", "user")).isEqualTo(versions + 1);
+    Assertions.assertThat(uploads("overwrite", "user")).isEqualTo(overwrites + 1);
+  }
+
+  @Test
+  void givenADownloadOnlyTheUserSingleSeriesShouldGrow() {
+    String nodeId = seedFile("download.txt", LOCAL_ROOT, "content".getBytes(StandardCharsets.UTF_8), COOKIE);
+    double single = downloads("user", "single");
+    double zip = downloads("user", "zip");
+
+    Response response = download(nodeId, COOKIE);
+    Response check = RestAssured.given().header("Cookie", COOKIE).get("/download/" + nodeId + "/check");
+    Response missing = download(UUID.randomUUID().toString(), COOKIE);
+
+    Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(check.getStatusCode()).isEqualTo(204);
+    Assertions.assertThat(missing.getStatusCode()).isEqualTo(404);
+    Assertions.assertThat(downloads("user", "single")).isEqualTo(single + 1);
+    Assertions.assertThat(downloads("user", "zip")).isEqualTo(zip);
+  }
+
+  @Test
+  void givenACreatedShareTheShareOriginSeriesShouldGrow() {
+    String nodeId = seedFolder("sharedForMetrics", LOCAL_ROOT, COOKIE);
+    double granted = sharesGranted("share");
+    double invited = sharesGranted("invite");
+
+    seedShare(nodeId, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", ACL.SharePermission.READ_ONLY, COOKIE);
+
+    Assertions.assertThat(sharesGranted("share")).isEqualTo(granted + 1);
+    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
+  }
+
+  private static double uploads(String kind, String source) {
+    return seriesValue("carbonio_files_uploads_total", "kind=\"" + kind + "\"", "source=\"" + source + "\"");
+  }
+
+  private static double uploadedBytes(String kind, String source) {
+    return seriesValue("carbonio_files_uploaded_bytes_total", "kind=\"" + kind + "\"", "source=\"" + source + "\"");
+  }
+
+  private static double downloads(String source, String scope) {
+    return seriesValue("carbonio_files_downloads_total", "source=\"" + source + "\"", "scope=\"" + scope + "\"");
+  }
+
+  private static double sharesGranted(String origin) {
+    return seriesValue("carbonio_files_shares_granted_total", "origin=\"" + origin + "\"");
+  }
+
+  private static double seriesValue(String metric, String... labels) {
+    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
+    return body.lines()
+        .filter(line -> isSeries(line, metric, labels))
+        .mapToDouble(line -> Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1)))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("Series not found: " + metric));
+  }
+
+  private static boolean isSeries(String line, String metric, String... labels) {
+    if (!line.startsWith(metric + "{")) {
+      return false;
+    }
+    for (String label : labels) {
+      if (!line.contains(label)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @Test
@@ -150,11 +281,5 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(response.headers().firstValue("Content-Type"))
         .hasValueSatisfying(
             contentType -> Assertions.assertThat(contentType).matches(VALID_CONTENT_TYPE));
-  }
-
-  private static boolean matchesUploadsSeries(String line, String uri) {
-    return Pattern.compile(UPLOADS_SERIES.pattern().replace("%s", Pattern.quote(uri)))
-        .matcher(line)
-        .matches();
   }
 }

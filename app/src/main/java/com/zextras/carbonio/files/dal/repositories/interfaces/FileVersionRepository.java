@@ -150,4 +150,10 @@ public interface FileVersionRepository {
    */
   Map<String, List<FileVersion>> getFileVersionsRelatedToNodesHavingVersionsGreaterThan(
       int maxNumberOfVersions);
+
+  /** Total size in bytes of every stored version of every file. */
+  long sumSizes();
+
+  /** Counts the distinct editors of the versions written after the given epoch milliseconds. */
+  long countEditorsSince(long sinceMillis);
 }

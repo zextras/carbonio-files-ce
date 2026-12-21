@@ -344,4 +344,21 @@ public class ShareRepositoryImpl implements ShareRepository, PanacheRepositoryBa
     String query = "composedPrimaryKey.mNodeId = ?1" + buildOrderByClause(sorts);
     return list(query, nodeId).stream().map(Share::getTargetUserId).toList();
   }
+
+  @Override
+  public List<ShareCount> countDirectByRightsAndOrigin() {
+    return getEntityManager()
+        .createQuery(
+            "select s.permissions, s.createdViaLink, count(s) from Share s where s.direct = true"
+                + " group by s.permissions, s.createdViaLink",
+            Object[].class)
+        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .getResultList()
+        .stream()
+        .map(
+            row ->
+                new ShareCount(
+                    row[0] == null ? -1 : (Short) row[0], (Boolean) row[1], (Long) row[2]))
+        .toList();
+  }
 }

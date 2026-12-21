@@ -13,6 +13,7 @@ import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.FilesConfig;
 import com.zextras.carbonio.files.dal.dao.ebean.ACL;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
+import com.zextras.carbonio.files.dal.dao.ebean.NodeCategory;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeCustomAttributes;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeType;
 import com.zextras.carbonio.files.dal.dao.ebean.TrashedNode;
@@ -1421,5 +1422,22 @@ public class NodeRepositoryImpl implements NodeRepository {
         .getResultList()
         .forEach(row -> counts.put((NodeType) row[0], (Long) row[1]));
     return counts;
+  }
+
+  @Override
+  public long countFileOwners() {
+    return entityManager
+        .createQuery(
+            "select count(distinct n.mOwnerId) from Node n where n.mNodeCategory = :file"
+                + " and n.mHidden = false and n.mParentId is distinct from :trash"
+                + " and (n.mAncestorIds is null or (n.mAncestorIds <> :trashRoot"
+                + " and n.mAncestorIds not like :trashPrefix escape '!'))",
+            Long.class)
+        .setParameter("file", NodeCategory.FILE.getValue())
+        .setParameter("trash", normalizeId(RootId.TRASH_ROOT))
+        .setParameter("trashRoot", RootId.TRASH_ROOT)
+        .setParameter("trashPrefix", escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR) + "%")
+        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .getSingleResult();
   }
 }

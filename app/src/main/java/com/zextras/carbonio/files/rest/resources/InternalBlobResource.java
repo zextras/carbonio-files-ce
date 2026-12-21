@@ -11,6 +11,10 @@ import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.TransferPool;
 import com.zextras.carbonio.files.dal.dao.UserId;
 import com.zextras.carbonio.files.dal.dao.UserMyself;
+import com.zextras.carbonio.files.metrics.FilesMetrics;
+import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadSource;
+import com.zextras.carbonio.files.metrics.FilesMetrics.UploadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
 import com.zextras.carbonio.files.rest.types.UploadVersionResponse;
@@ -72,9 +76,12 @@ public class InternalBlobResource {
 
   private final BlobService blobService;
   private final TransferPool transferPool;
+  private final FilesMetrics filesMetrics;
 
   @Inject
-  public InternalBlobResource(BlobService blobService, TransferPool transferPool) {
+  public InternalBlobResource(
+      BlobService blobService, TransferPool transferPool, FilesMetrics filesMetrics) {
+    this.filesMetrics = filesMetrics;
     this.blobService = blobService;
     this.transferPool = transferPool;
   }
@@ -138,7 +145,8 @@ public class InternalBlobResource {
                       contentLength == null ? -1L : contentLength,
                       nodeId,
                       decodedFilename,
-                      overwrite);
+                      overwrite,
+                      UploadSource.INTERNAL);
               if (version.isEmpty()) {
                 throw notFoundOrForbidden(nodeId);
               }
@@ -175,7 +183,8 @@ public class InternalBlobResource {
             contentLength == null ? -1L : contentLength,
             parentId,
             decodedFilename,
-            desc);
+            desc,
+            UploadSource.INTERNAL);
     if (nodeId.isEmpty()) {
       throw notFoundOrForbidden(parentId);
     }
@@ -235,6 +244,7 @@ public class InternalBlobResource {
         blobService
             .downloadFileById(nodeId, version, trustedRequester(userId))
             .orElseThrow(() -> notFoundOrForbidden(nodeId));
+    filesMetrics.recordDownload(DownloadSource.INTERNAL, DownloadScope.SINGLE);
     return TransferStreaming.streamBlob(blob, resp, transferPool.get());
   }
 

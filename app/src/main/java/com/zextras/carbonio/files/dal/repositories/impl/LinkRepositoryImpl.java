@@ -103,4 +103,30 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
   public Integer getLinkCountByNode(Node node) {
     return (int) count("nodeId", node.getId());
   }
+
+  // Native: JPQL cannot group by a boolean predicate.
+  private static final String COUNT_BY_STATE_AND_PROTECTION_SQL =
+      """
+      SELECT (expire_at IS NOT NULL AND expire_at <= :now) AS expired,
+             (access_code IS NOT NULL) AS protected,
+             count(*)
+      FROM link
+      GROUP BY 1, 2
+      """;
+
+  @Override
+  @SuppressWarnings("unchecked")
+  public List<LinkCount> countByStateAndProtection(long nowMillis) {
+    return ((List<Object[]>)
+            getEntityManager()
+                .createNativeQuery(COUNT_BY_STATE_AND_PROTECTION_SQL, Object[].class)
+                .setParameter("now", nowMillis)
+                .setHint("jakarta.persistence.query.timeout", 10_000)
+                .getResultList())
+        .stream()
+            .map(
+                row ->
+                    new LinkCount((Boolean) row[0], (Boolean) row[1], ((Number) row[2]).longValue()))
+            .toList();
+  }
 }

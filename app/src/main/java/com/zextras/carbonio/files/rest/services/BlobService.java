@@ -33,6 +33,8 @@ import com.zextras.carbonio.files.exceptions.MaxNumberOfFileVersionsException;
 import com.zextras.carbonio.files.exceptions.OverwriteInProgressException;
 import com.zextras.carbonio.files.exceptions.ZipGenerationException;
 import com.zextras.carbonio.files.metrics.FilesMetrics;
+import com.zextras.carbonio.files.metrics.FilesMetrics.UploadKind;
+import com.zextras.carbonio.files.metrics.FilesMetrics.UploadSource;
 import com.zextras.carbonio.files.rest.services.OverwriteLeases.Lease;
 import com.zextras.carbonio.files.rest.services.VersionReservations.Reservation;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -374,7 +376,8 @@ public class BlobService {
       long blobLength,
       String folderId,
       String filename,
-      String description) {
+      String description,
+      UploadSource source) {
     Optional<Node> optDestinationFolder =
         nodeRepository.getNode(folderId).filter(NodeRules::acceptsChildren);
     if (optDestinationFolder.isEmpty()
@@ -423,7 +426,7 @@ public class BlobService {
       return Optional.empty();
     }
 
-    countUpload(FilesMetrics.URI_UPLOAD);
+    filesMetrics.recordUpload(UploadKind.NEW, source, uploadResponse.getSize());
 
     // P9 CE seam: notify listeners after a successful service-account upload (no user requester
     // entity). CE registers none, so this is a no-op fan-out.
@@ -570,7 +573,8 @@ public class BlobService {
       long blobLength,
       String nodeId,
       String filename,
-      boolean overwrite) {
+      boolean overwrite,
+      UploadSource source) {
     String requesterId = requester.getId().getUserId();
 
     if (!permissionsChecker
@@ -584,7 +588,7 @@ public class BlobService {
     }
 
     if (overwrite) {
-      return overwriteCurrentVersion(requester, blobStream, blobLength, nodeId, filename);
+      return overwriteCurrentVersion(requester, blobStream, blobLength, nodeId, filename, source);
     }
 
     Node node =
@@ -616,9 +620,9 @@ public class BlobService {
     }
 
     int version =
-        uploadNewVersion(requesterId, blobStream, blobLength, node, mediaType, maxNumberOfVersions);
+        uploadNewVersion(
+            requesterId, blobStream, blobLength, node, mediaType, maxNumberOfVersions, source);
 
-    countUpload(FilesMetrics.URI_UPLOAD_VERSION);
     return Optional.of(version);
   }
 
@@ -628,7 +632,8 @@ public class BlobService {
       long blobLength,
       Node node,
       MediaType mediaType,
-      int maxNumberOfVersions) {
+      int maxNumberOfVersions,
+      UploadSource source) {
     String nodeId = node.getId();
     String ownerId = node.getOwnerId();
     Reservation reservation =
@@ -669,6 +674,7 @@ public class BlobService {
 
     deleteTrimmedBlobs(ownerId, trimmedVersions);
     logUploaded(nodeId, version, uploadResponse);
+    filesMetrics.recordUpload(UploadKind.VERSION, source, uploadResponse.getSize());
     return version;
   }
 
@@ -684,7 +690,8 @@ public class BlobService {
       InputStream blobStream,
       long blobLength,
       String nodeId,
-      String filename) {
+      String filename,
+      UploadSource source) {
     String requesterId = requester.getId().getUserId();
     Node node =
         nodeRepository
@@ -777,23 +784,19 @@ public class BlobService {
       ended = true;
       if (rewritten) {
         logUploaded(nodeId, version, uploadResponse);
+        filesMetrics.recordUpload(UploadKind.OVERWRITE, source, uploadResponse.getSize());
       } else {
         logger.warn(
             "Overwrite of version {} of node {} outlived its lease: the database is left as it is",
             version,
             nodeId);
       }
-      countUpload(FilesMetrics.URI_UPLOAD_VERSION);
       return Optional.of(version);
     } finally {
       if (!ended) {
         overwriteLeases.release(lease);
       }
     }
-  }
-
-  private void countUpload(String uri) {
-    filesMetrics.recordUpload(uri);
   }
 
   /** A transfer of ownership meanwhile moved the node: its blobs now live under another account. */

@@ -8,6 +8,7 @@ import com.zextras.carbonio.files.dal.dao.ebean.Link;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.dal.repositories.impl.ebean.utilities.LinkSort;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -113,4 +114,13 @@ public interface LinkRepository {
   boolean isLinkValidForNode(String publicLinkId, Node node);
 
   Integer getLinkCountByNode(Node node);
+
+  /** Number of public links in the same state and with the same protection. */
+  record LinkCount(boolean expired, boolean protectedByCode, long count) {}
+
+  /**
+   * Counts the public links grouped by expiration at the given instant and by the presence of an
+   * access code.
+   */
+  List<LinkCount> countByStateAndProtection(long nowMillis);
 }

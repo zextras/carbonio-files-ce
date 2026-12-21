@@ -178,4 +178,10 @@ public interface ShareRepository {
 
   /** Flushes the persistence context of the current transaction to the database. */
   void flush();
+
+  /** Number of direct shares with the same rights and origin. */
+  record ShareCount(short rights, boolean createdViaLink, long count) {}
+
+  /** Counts the direct shares grouped by rights and by whether they were created via a link. */
+  List<ShareCount> countDirectByRightsAndOrigin();
 }

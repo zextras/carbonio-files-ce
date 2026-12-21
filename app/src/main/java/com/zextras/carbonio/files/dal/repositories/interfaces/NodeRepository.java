@@ -370,4 +370,10 @@ public interface NodeRepository {
 
   /** Counts the nodes of each type except {@link NodeType#ROOT}; a type with no node is absent. */
   Map<NodeType, Long> countByType();
+
+  /**
+   * Counts the distinct owners of at least one visible file: not hidden (closed accounts) and not in
+   * the trash, either as a trashed top node or as a descendant of one.
+   */
+  long countFileOwners();
 }

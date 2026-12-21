@@ -11,6 +11,8 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.CollaborationLinkR
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository;
 import com.zextras.carbonio.files.graphql.support.ShareCascadeHelper;
+import com.zextras.carbonio.files.metrics.FilesMetrics;
+import com.zextras.carbonio.files.metrics.FilesMetrics.ShareOrigin;
 import com.zextras.carbonio.files.utilities.NodeRules;
 import io.vavr.control.Try;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,13 +43,16 @@ public class CollaborationLinkService {
   private final NodeRepository nodeRepository;
   private final ShareRepository shareRepository;
   private final ShareCascadeHelper shareCascadeHelper;
+  private final FilesMetrics filesMetrics;
 
   @Inject
   public CollaborationLinkService(
       CollaborationLinkRepository collaborationLinkRepository,
       NodeRepository nodeRepository,
       ShareRepository shareRepository,
-      ShareCascadeHelper shareCascadeHelper) {
+      ShareCascadeHelper shareCascadeHelper,
+      FilesMetrics filesMetrics) {
+    this.filesMetrics = filesMetrics;
     this.collaborationLinkRepository = collaborationLinkRepository;
     this.nodeRepository = nodeRepository;
     this.shareRepository = shareRepository;
@@ -111,6 +116,7 @@ public class CollaborationLinkService {
                                 requesterId,
                                 ACL.decode(collaborationLink.getPermissions()),
                                 Optional.empty());
+                            filesMetrics.recordShareGranted(ShareOrigin.INVITE);
                           }
                           return Try.success(node);
                         })
