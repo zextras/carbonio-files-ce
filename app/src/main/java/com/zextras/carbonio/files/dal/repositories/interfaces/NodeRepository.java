@@ -367,4 +367,7 @@ public interface NodeRepository {
   file C, since the user will not actually see C inside A since they can't see B.
    */
   Optional<Long> calculateRelativeFolderSize(String folderId, String userId);
+
+  /** Counts the nodes of each type except {@link NodeType#ROOT}; a type with no node is absent. */
+  Map<NodeType, Long> countByType();
 }

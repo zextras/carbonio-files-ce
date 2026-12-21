@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  * surface carbonio-files exposes: the built-in Quarkus SmallRye endpoints under {@code /q/health/*}
  * (provided by {@code carbonio-quarkus-extensions-bootstrap} -> {@code quarkus-smallrye-health}).
  * The legacy custom JAX-RS {@code /health/*} routes were removed so files serves ONLY {@code
- * /q/health/*}, matching carbonio-tasks.
+ * /q/health/*} (plus {@code /metrics}), matching carbonio-tasks.
  *
  * <p><b>SELF-ONLY liveness (house pattern):</b> the launched app's only reachable dependencies are
  * Postgres + WireMock fakes — no real storages, message-broker or preview. {@code /q/health/live}

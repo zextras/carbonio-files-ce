@@ -77,9 +77,10 @@ class AuthenticationCoverageTest {
    *       /internal/upload} / gRPC {@code FilesGrpcService} contract — see the classes' javadocs).
    * </ul>
    *
-   * <p>Health checks ({@code /q/health}) are intentionally NOT in this list: they are served
-   * entirely by a Quarkus extension (quarkus-smallrye-health) with no {@code @Path}-annotated class
-   * of our own in {@link #RESOURCES_PACKAGE}.
+   * <p>Health checks and metrics scraping ({@code /q/health}, {@code /metrics}) are intentionally
+   * NOT in this list: they are served entirely by Quarkus extensions (quarkus-smallrye-health,
+   * carbonio-quarkus-extensions-metrics) with no {@code @Path}-annotated class of our own in {@link
+   * #RESOURCES_PACKAGE}.
    */
   private static final Map<String, Set<String>> ALLOWLIST =
       Map.of(

@@ -58,6 +58,12 @@ SPDX-License-Identifier: AGPL-3.0-only
       <artifactId>quarkus-security</artifactId>
     </dependency>
 
+    <dependency>
+      <groupId>com.zextras.carbonio.quarkus</groupId>
+      <artifactId>carbonio-quarkus-extensions-metrics</artifactId>
+      <version>${carbonio-quarkus-extensions.version}</version>
+    </dependency>
+
     <!--
       P2a: datasource + Flyway foundation. carbonio-quarkus-extensions-database derives the
       Agroal datasource from Consul KV (db-name/db-username/db-password) + networking-config

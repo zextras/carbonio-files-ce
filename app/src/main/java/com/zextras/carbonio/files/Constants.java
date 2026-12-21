@@ -910,6 +910,7 @@ public final class Constants {
       public static final String PUBLIC_LINK_DOWNLOAD_URL = "/services/files/public/link/download/";
       public static final String COLLABORATION_LINK_URL = "/services/files/invite/";
 
+      public static final Pattern METRICS = Pattern.compile(SERVICE + "metrics/?$");
       public static final Pattern GRAPHQL = Pattern.compile(SERVICE + "graphql/?$");
       public static final Pattern UPLOAD_FILE = Pattern.compile(SERVICE + "upload/?$");
       public static final Pattern UPLOAD_FILE_INTERNAL =

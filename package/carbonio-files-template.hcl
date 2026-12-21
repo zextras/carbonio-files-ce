@@ -18,6 +18,12 @@ services {
     timeout  = "{{ $check_timeout }}"
     interval = "{{ $check_interval }}"
   }
+  meta = {
+    prom_port = "21500"
+  }
+  tags = [
+    "prometheus-exporter"
+  ]
   connect {
     sidecar_service {
       proxy {
@@ -25,6 +31,15 @@ services {
           local_request_timeout_ms = 3600000
         }
         local_service_address = "127.78.0.2"
+        expose {
+          paths = [
+            {
+              path            = "/metrics",
+              local_path_port = 10000
+              listener_port   = 21500
+            }
+          ]
+        }
         upstreams = [
           {
             destination_name   = "carbonio-files-db"

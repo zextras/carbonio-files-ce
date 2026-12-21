@@ -217,4 +217,12 @@ public class FileVersionRepositoryImpl
         .collect(
             Collectors.groupingBy(FileVersion::getNodeId, LinkedHashMap::new, Collectors.toList()));
   }
+
+  @Override
+  public long sumSizes() {
+    return getEntityManager()
+        .createQuery("select coalesce(sum(f.mSize), 0) from FileVersion f", Long.class)
+        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .getSingleResult();
+  }
 }

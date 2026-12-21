@@ -85,9 +85,30 @@ class UploadFileApiIT extends AbstractFilesIT {
     return nodes.stream().map(node -> (String) node.get("id")).toList();
   }
 
+  /**
+   * Reads the current value of the Prometheus {@code
+   * carbonio_files_uploads_total{...,uri="/upload",...}} counter off {@code GET /metrics} (an
+   * unauthenticated route, see {@code MetricsApiIT}). Used to assert a delta rather than an
+   * absolute value so the check is order-independent across tests in this class.
+   */
+  protected static double uploadCounterValue() {
+    Response response = RestAssured.given().get("/metrics");
+    Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    for (String line : response.getBody().asString().split("\n")) {
+      if (line.startsWith("carbonio_files_uploads_total") && line.contains("uri=\"/upload\"")) {
+        String[] tokens = line.trim().split("\\s+");
+        return Double.parseDouble(tokens[tokens.length - 1]);
+      }
+    }
+    return 0.0;
+  }
+
   @Test
   void givenAValidUploadIntoLocalRootItShouldCreateTheNodeAndOmitVersionFromTheResponse()
       throws Exception {
+    // Given
+    double counterBefore = uploadCounterValue();
+
     // When
     Response response =
         upload(
@@ -113,6 +134,8 @@ class UploadFileApiIT extends AbstractFilesIT {
     Assertions.assertThat(node).containsEntry("name", "hello").containsEntry("extension", "txt");
     Assertions.assertThat(((Map<String, Object>) node.get("owner")))
         .containsEntry("id", REQUESTER_ID);
+
+    Assertions.assertThat(uploadCounterValue()).isEqualTo(counterBefore + 1.0);
   }
 
   @Test
