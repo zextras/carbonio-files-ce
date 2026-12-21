@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,31 @@ class MetricsApiIT extends AbstractFilesIT {
         .anyMatch(line -> line.startsWith("jvm_memory_used_bytes"))
         .anyMatch(line -> line.startsWith("jvm_threads_live_threads"))
         .anyMatch(line -> line.startsWith("agroal_active_count{datasource=\"default\""))
-        .anyMatch(line -> line.startsWith("agroal_acquire_count_total{datasource=\"default\""))
+        .anyMatch(line -> line.startsWith("agroal_acquire_count_total{datasource=\"default\""));
+    Assertions.assertThat(body.lines())
+        .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
+        .allMatch(line -> line.contains("service=\"carbonio-files\""));
+    Assertions.assertThat(body).doesNotContain("files_upload_total");
+  }
+
+  @Test
+  void givenTheFirstBackgroundRefreshTheUsageGaugesShouldBeExposed() throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    AssertionError last;
+    do {
+      try {
+        assertUsageGauges(RestAssured.given().get("/metrics").getBody().asString());
+        return;
+      } catch (AssertionError e) {
+        last = e;
+        Thread.sleep(200);
+      }
+    } while (System.nanoTime() < deadline);
+    throw last;
+  }
+
+  private static void assertUsageGauges(String body) {
+    Assertions.assertThat(body.lines())
         .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
         .anyMatch(
             line ->
@@ -59,10 +84,6 @@ class MetricsApiIT extends AbstractFilesIT {
             line ->
                 line.startsWith("carbonio_usage_files_public_links{")
                     && line.contains("state=\"expired\""));
-    Assertions.assertThat(body.lines())
-        .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
-        .allMatch(line -> line.contains("service=\"carbonio-files\""));
-    Assertions.assertThat(body).doesNotContain("files_upload_total");
   }
 
   @Test
