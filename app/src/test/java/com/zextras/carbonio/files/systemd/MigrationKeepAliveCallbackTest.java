@@ -5,17 +5,24 @@
 package com.zextras.carbonio.files.systemd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.callback.Context;
+import org.flywaydb.core.api.callback.Event;
+import org.flywaydb.core.internal.exception.FlywayMigrateException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -44,29 +51,45 @@ class MigrationKeepAliveCallbackTest {
         .toList();
   }
 
-  private static Flyway flyway(Path dir, MigrationKeepAliveCallback callback) {
+  private static Flyway flyway(DataSource dataSource, Path dir, MigrationKeepAliveCallback callback) {
     return Flyway.configure()
-        .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+        .dataSource(dataSource)
         .locations("filesystem:" + dir)
         .callbacks(callback)
         .load();
   }
 
+  private static CompletableFuture<Boolean> watchForThread(AtomicBoolean done) {
+    return CompletableFuture.supplyAsync(
+        () -> {
+          boolean seen = false;
+          while (!done.get()) {
+            seen |= !keepAliveThreads().isEmpty();
+            try {
+              Thread.sleep(25);
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+              return seen;
+            }
+          }
+          return seen;
+        });
+  }
+
   @Test
   void migrationRunsOnTheRecordedBackendAndThreadIsGoneAfterwards(@TempDir Path dir)
       throws Exception {
+    DataSource dataSource = PostgresTestDatabases.create(postgres);
     Files.writeString(
         dir.resolve("V1__sleep.sql"), "CREATE TABLE keepalive_a (id int);\nSELECT pg_sleep(4);\n");
     MigrationKeepAliveCallback callback = new MigrationKeepAliveCallback(() -> null);
     CompletableFuture<Void> migration =
-        CompletableFuture.runAsync(() -> flyway(dir, callback).migrate());
+        CompletableFuture.runAsync(() -> flyway(dataSource, dir, callback).migrate());
 
     long sleeperPid = -1;
     boolean threadSeen = false;
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-    try (Connection connection =
-            DriverManager.getConnection(
-                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+    try (Connection connection = dataSource.getConnection();
         Statement statement = connection.createStatement()) {
       while (sleeperPid < 0 && System.nanoTime() < deadline) {
         try (ResultSet rs =
@@ -89,25 +112,49 @@ class MigrationKeepAliveCallbackTest {
   }
 
   @Test
-  void threadIsStoppedWhenTheMigrationFails(@TempDir Path dir) throws Exception {
-    Files.writeString(dir.resolve("V1__bad.sql"), "SELECT * FROM table_that_does_not_exist;\n");
+  void threadIsAliveWhileTheMigrationRunsAndStoppedWhenItFails(@TempDir Path dir)
+      throws Exception {
+    DataSource dataSource = PostgresTestDatabases.create(postgres);
+    Files.writeString(
+        dir.resolve("V1__bad.sql"), "SELECT pg_sleep(2);\nSELECT * FROM table_that_does_not_exist;\n");
+    AtomicBoolean done = new AtomicBoolean();
+    CompletableFuture<Boolean> threadSeen = watchForThread(done);
 
     try {
-      flyway(dir, new MigrationKeepAliveCallback(() -> null)).migrate();
-    } catch (RuntimeException expected) {
-      assertThat(expected).isNotNull();
+      assertThatThrownBy(
+              () -> flyway(dataSource, dir, new MigrationKeepAliveCallback(() -> null)).migrate())
+          .isInstanceOf(FlywayMigrateException.class)
+          .hasMessageContaining("table_that_does_not_exist");
+    } finally {
+      done.set(true);
     }
+
+    assertThat(threadSeen.get(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(keepAliveThreads()).isEmpty();
+  }
+
+  @Test
+  void migrationLessBootLeavesNoThread(@TempDir Path dir) throws Exception {
+    Flyway flyway =
+        flyway(PostgresTestDatabases.create(postgres), dir, new MigrationKeepAliveCallback(() -> null));
+
+    flyway.migrate();
+    flyway.migrate();
 
     assertThat(keepAliveThreads()).isEmpty();
   }
 
   @Test
-  void migrationLessBootLeavesNoThread(@TempDir Path dir) {
-    Flyway flyway = flyway(dir, new MigrationKeepAliveCallback(() -> null));
+  void beforeMigrateDoesNotRecordThePidOfFlywaysEventConnection() {
+    MigrationKeepAliveCallback callback = new MigrationKeepAliveCallback(() -> null);
+    Context context = mock(Context.class);
 
-    flyway.migrate();
-    flyway.migrate();
-
-    assertThat(keepAliveThreads()).isEmpty();
+    callback.handle(Event.BEFORE_MIGRATE, context);
+    try {
+      verifyNoInteractions(context);
+      assertThat(callback.backendPid()).isEqualTo(-1);
+    } finally {
+      callback.handle(Event.AFTER_MIGRATE, context);
+    }
   }
 }

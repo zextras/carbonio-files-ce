@@ -109,6 +109,7 @@ class FilesUsageGaugesTest {
     String hiddenOwner = UUID.randomUUID().toString();
     String folderOnlyOwner = UUID.randomUUID().toString();
     String multiFileOwner = UUID.randomUUID().toString();
+    String parentTrashedOwner = UUID.randomUUID().toString();
     String recentEditor = UUID.randomUUID().toString();
     String oldEditor = UUID.randomUUID().toString();
     long now = System.currentTimeMillis();
@@ -135,6 +136,8 @@ class FilesUsageGaugesTest {
               node(multiFileOwner, NodeType.IMAGE, "LOCAL_ROOT", "LOCAL_ROOT", false);
               node(multiFileOwner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
               node(null, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              String parentTrashed =
+                  node(parentTrashedOwner, NodeType.TEXT, "TRASH_ROOT", "LOCAL_ROOT", false);
               entityManager.persist(version(visible, recentEditor, now, 1, 100));
               entityManager.persist(version(visible, oldEditor, old, 2, 50));
               entityManager.persist(version(visible, recentEditor, now, 3, 1000));
@@ -175,6 +178,8 @@ class FilesUsageGaugesTest {
               entityManager.persist(link(trashedFolder, now + 3_600_000, "code"));
               entityManager.persist(link(trashedChild, null, null));
               entityManager.persist(link(trashedChild, now - 3_600_000, null));
+              entityManager.persist(link(parentTrashed, null, null));
+              entityManager.persist(link(parentTrashed, now - 3_600_000, "code"));
             });
 
     Assertions.assertThat(suppliers.value("carbonio.usage.files.bytes").longValue())
@@ -233,13 +238,15 @@ class FilesUsageGaugesTest {
                       false);
               node(null, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
               node(otherOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", true);
+              String parentTrashed = node(owner, NodeType.TEXT, "TRASH_ROOT", "LOCAL_ROOT", false);
               entityManager.persist(version(active, owner, now, 1, 10));
               entityManager.persist(version(nested, otherOwner, now - 29L * 24 * 3_600_000, 1, 10));
               entityManager.persist(version(trashedDeep, otherOwner, now, 1, 10));
               entityManager.persist(version(trashedTop, UUID.randomUUID().toString(), now, 1, 10));
               entityManager.persist(
                   version(active, UUID.randomUUID().toString(), now - 31L * 24 * 3_600_000, 2, 10));
-              for (String id : List.of(active, nested, trashedTop, trashedFolder, trashedDeep)) {
+              for (String id :
+                  List.of(active, nested, trashedTop, trashedFolder, trashedDeep, parentTrashed)) {
                 entityManager.persist(link(id, null, null));
                 entityManager.persist(link(id, now - 1_000, "code"));
               }
@@ -266,13 +273,20 @@ class FilesUsageGaugesTest {
     Object[] oldLinks =
         entityManager
             .createQuery(
-                "select sum(case when l.accessCode is null then 1 else 0 end),"
-                    + " sum(case when l.accessCode is not null then 1 else 0 end)"
+                "select sum(case when (l.expiresAt is null or l.expiresAt > :now)"
+                    + " and l.accessCode is null then 1 else 0 end),"
+                    + " sum(case when (l.expiresAt is null or l.expiresAt > :now)"
+                    + " and l.accessCode is not null then 1 else 0 end),"
+                    + " sum(case when l.expiresAt <= :now and l.accessCode is null"
+                    + " then 1 else 0 end),"
+                    + " sum(case when l.expiresAt <= :now and l.accessCode is not null"
+                    + " then 1 else 0 end)"
                     + " from Link l, Node n where n.mId = l.nodeId"
                     + " and n.mParentId is distinct from 'TRASH_ROOT' and (n.mAncestorIds is null"
                     + " or (n.mAncestorIds <> 'TRASH_ROOT'"
                     + " and n.mAncestorIds not like 'TRASH!_ROOT,%' escape '!'))",
                 Object[].class)
+            .setParameter("now", now)
             .getSingleResult();
 
     CapturingUsageGauges suppliers = new CapturingUsageGauges();
@@ -288,8 +302,14 @@ class FilesUsageGaugesTest {
             links.get(CapturingUsageGauges.tags("state", "active", "protected", "false")))
         .isEqualTo(((Number) oldLinks[0]).longValue());
     Assertions.assertThat(
-            links.get(CapturingUsageGauges.tags("state", "expired", "protected", "true")))
+            links.get(CapturingUsageGauges.tags("state", "active", "protected", "true")))
         .isEqualTo(((Number) oldLinks[1]).longValue());
+    Assertions.assertThat(
+            links.get(CapturingUsageGauges.tags("state", "expired", "protected", "false")))
+        .isEqualTo(((Number) oldLinks[2]).longValue());
+    Assertions.assertThat(
+            links.get(CapturingUsageGauges.tags("state", "expired", "protected", "true")))
+        .isEqualTo(((Number) oldLinks[3]).longValue());
   }
 
   private static long delta(
