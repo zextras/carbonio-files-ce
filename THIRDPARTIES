@@ -3,12 +3,12 @@ List of third-party dependencies grouped by their license type.
 
     AGPL-3.0-only:
 
-        * Carbonio Quarkus Extensions - Bootstrap Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-bootstrap:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
-        * Carbonio Quarkus Extensions - Database Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-database:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
-        * Carbonio Quarkus Extensions - GraphQL Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-graphql:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
-        * Carbonio Quarkus Extensions - Metrics Core (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-metrics-core:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
-        * Carbonio Quarkus Extensions - Metrics Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-metrics:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
-        * Carbonio Quarkus Extensions - REST Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-rest:1.18.2-216.3798554d-20261221.192438-1 - no url defined)
+        * Carbonio Quarkus Extensions - Bootstrap Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-bootstrap:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
+        * Carbonio Quarkus Extensions - Database Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-database:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
+        * Carbonio Quarkus Extensions - GraphQL Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-graphql:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
+        * Carbonio Quarkus Extensions - Metrics Core (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-metrics-core:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
+        * Carbonio Quarkus Extensions - Metrics Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-metrics:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
+        * Carbonio Quarkus Extensions - REST Runtime (com.zextras.carbonio.quarkus:carbonio-quarkus-extensions-rest:1.18.2-227.56b05216-20261222.114431-1 - no url defined)
         * Carbonio Systemd Notify (com.zextras.carbonio:carbonio-systemd-notify:1.1.0 - https://github.com/zextras/carbonio-systemd-notify)
         * Carbonio User Management - REST SDK (com.zextras.carbonio.user-management:carbonio-user-management-rest-sdk:1.4.14 - no url defined)
         * carbonio-message-broker-sdk (com.zextras.carbonio.message-broker:carbonio-message-broker-sdk:1.1.18 - no url defined)
@@ -23,8 +23,17 @@ List of third-party dependencies grouped by their license type.
 
         * cron-utils (com.cronutils:cron-utils:9.2.1 - http://cron-parser.com/)
         * error-prone annotations (com.google.errorprone:error_prone_annotations:2.49.0 - https://errorprone.info/error_prone_annotations)
+        * io.grpc:grpc-api (io.grpc:grpc-api:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-context (io.grpc:grpc-context:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-core (io.grpc:grpc-core:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-netty (io.grpc:grpc-netty:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-protobuf (io.grpc:grpc-protobuf:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-protobuf-lite (io.grpc:grpc-protobuf-lite:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-stub (io.grpc:grpc-stub:1.81.0 - https://github.com/grpc/grpc-java)
+        * io.grpc:grpc-util (io.grpc:grpc-util:1.81.0 - https://github.com/grpc/grpc-java)
         * OkHttp (com.squareup.okhttp3:okhttp:3.14.9 - https://github.com/square/okhttp/okhttp)
         * Okio (com.squareup.okio:okio:1.17.2 - https://github.com/square/okio/okio)
+        * perfmark:perfmark-api (io.perfmark:perfmark-api:0.27.0 - https://github.com/perfmark/perfmark)
 
     Apache License 2.0:
 
@@ -74,6 +83,7 @@ List of third-party dependencies grouped by their license type.
         * MicroProfile GraphQL :: API (org.eclipse.microprofile.graphql:microprofile-graphql-api:2.0 - http://microprofile.io/microprofile-graphql-parent/microprofile-graphql-api)
         * MicroProfile Health API (org.eclipse.microprofile.health:microprofile-health-api:4.0.1 - https://microprofile.io/project/eclipse/microprofile-health/microprofile-health-api)
         * MicroProfile OpenAPI API (org.eclipse.microprofile.openapi:microprofile-openapi-api:4.1.1 - http://microprofile.io/microprofile-openapi-parent/microprofile-openapi-api)
+        * MicroProfile Rest Client API (org.eclipse.microprofile.rest.client:microprofile-rest-client-api:4.0 - http://microprofile.io/microprofile-rest-client-api)
         * Netty/Buffer (io.netty:netty-buffer:4.1.138.Final - https://netty.io/netty-buffer/)
         * Netty/Codec (io.netty:netty-codec:4.1.138.Final - https://netty.io/netty-codec/)
         * Netty/Codec/DNS (io.netty:netty-codec-dns:4.1.138.Final - https://netty.io/netty-codec-dns/)
@@ -146,6 +156,7 @@ List of third-party dependencies grouped by their license type.
         * Narayana: ArjunaJTS integration (org.jboss.narayana.jts:narayana-jts-integration:7.3.4.Final - https://narayana.io)
         * org.osgi:org.osgi.service.component.annotations (org.osgi:org.osgi.service.component.annotations:1.5.1 - https://docs.osgi.org/)
         * org.osgi:osgi.annotation (org.osgi:osgi.annotation:8.1.0 - https://docs.osgi.org/)
+        * proto-google-common-protos (com.google.api.grpc:proto-google-common-protos:2.71.0 - https://github.com/googleapis/sdk-platform-java)
 
     BSD-2-Clause:
 
@@ -196,6 +207,10 @@ List of third-party dependencies grouped by their license type.
         * Vert.x Auth Common (io.vertx:vertx-auth-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-auth-parent/vertx-auth-common)
         * Vert.x Bridge Common (io.vertx:vertx-bridge-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-bridge-common)
         * Vert.x Codegen (io.vertx:vertx-codegen:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-codegen)
+        * Vert.x gRPC (io.vertx:vertx-grpc:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-parent/vertx-grpc)
+        * Vert.x gRPC Client (io.vertx:vertx-grpc-client:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-client)
+        * Vert.x gRPC Common (io.vertx:vertx-grpc-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-common)
+        * Vert.x gRPC Server (io.vertx:vertx-grpc-server:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-server)
         * Vert.x URI Template (io.vertx:vertx-uri-template:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-uri-template)
         * Vert.x Web Common (io.vertx:vertx-web-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-web-parent/vertx-web-common)
 
@@ -279,6 +294,7 @@ List of third-party dependencies grouped by their license type.
         * OpenTelemetry Java (io.opentelemetry:opentelemetry-common:1.62.0 - https://github.com/open-telemetry/opentelemetry-java)
         * OpenTelemetry Java (io.opentelemetry:opentelemetry-context:1.62.0 - https://github.com/open-telemetry/opentelemetry-java)
         * OpenTelemetry Semantic Conventions Java (io.opentelemetry.semconv:opentelemetry-semconv:1.41.1 - https://github.com/open-telemetry/semantic-conventions-java)
+        * Quarkus Micrometer Registry - Prometheus Client v1 - Runtime (io.quarkiverse.micrometer.registry:quarkus-micrometer-registry-prometheus-v1:3.8.0 - https://quarkiverse.io)
 
     The Apache Software License, Version 2.0:
 
@@ -307,6 +323,7 @@ List of third-party dependencies grouped by their license type.
         * Prometheus Metrics Model (io.prometheus:prometheus-metrics-model:1.7.0 - http://github.com/prometheus/client_java/client_java/prometheus-metrics-model)
         * Prometheus Metrics Tracer Common (io.prometheus:prometheus-metrics-tracer-common:1.7.0 - http://github.com/prometheus/client_java/client_java/prometheus-metrics-tracer/prometheus-metrics-tracer-common)
         * Quarkus - Agroal - Runtime (io.quarkus:quarkus-agroal:3.40.1 - https://github.com/quarkusio/quarkus)
+        * Quarkus - Apache HttpClient - Runtime (io.quarkus:quarkus-apache-httpclient:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - ArC - Runtime (io.quarkus:quarkus-arc:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Caffeine - Runtime (io.quarkus:quarkus-caffeine:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Core - Runtime (io.quarkus:quarkus-core:3.40.1 - https://github.com/quarkusio/quarkus)
@@ -316,6 +333,7 @@ List of third-party dependencies grouped by their license type.
         * Quarkus - Development mode - SPI (io.quarkus:quarkus-development-mode-spi:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - DevServices - Runtime (io.quarkus:quarkus-devservices:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Flyway - Runtime (io.quarkus:quarkus-flyway:3.40.1 - https://github.com/quarkusio/quarkus)
+        * Quarkus - gRPC Common - Runtime (io.quarkus:quarkus-grpc-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Hibernate ORM - Runtime (io.quarkus:quarkus-hibernate-orm:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Hibernate ORM with Panache - Common - Runtime (io.quarkus:quarkus-hibernate-orm-panache-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Hibernate ORM with Panache - Runtime (io.quarkus:quarkus-hibernate-orm-panache:3.40.1 - https://github.com/quarkusio/quarkus)
@@ -331,10 +349,12 @@ List of third-party dependencies grouped by their license type.
         * Quarkus - Netty - Runtime (io.quarkus:quarkus-netty:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Panache - Common - Runtime (io.quarkus:quarkus-panache-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Panache - Hibernate - Common - Runtime (io.quarkus:quarkus-panache-hibernate-common:3.40.1 - https://github.com/quarkusio/quarkus)
+        * Quarkus - Proxy Registry - Runtime (io.quarkus:quarkus-proxy-registry:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - REST - Common - Runtime (io.quarkus:quarkus-rest-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - REST - Jackson - Runtime (io.quarkus:quarkus-rest-jackson:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - REST - Jackson Common Bits - Runtime (io.quarkus:quarkus-rest-jackson-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - REST - Runtime (io.quarkus:quarkus-rest:3.40.1 - https://github.com/quarkusio/quarkus)
+        * Quarkus - REST Clients Config - Runtime (io.quarkus:quarkus-rest-client-config:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Scheduler - API (io.quarkus:quarkus-scheduler-api:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Scheduler - Common (io.quarkus:quarkus-scheduler-common:3.40.1 - https://github.com/quarkusio/quarkus)
         * Quarkus - Scheduler - Kotlin (io.quarkus:quarkus-scheduler-kotlin:3.40.1 - https://github.com/quarkusio/quarkus)
@@ -375,6 +395,10 @@ List of third-party dependencies grouped by their license type.
         * Vert.x Bridge Common (io.vertx:vertx-bridge-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-bridge-common)
         * Vert.x Codegen (io.vertx:vertx-codegen:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-codegen)
         * Vert.x Core (io.vertx:vertx-core:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-core)
+        * Vert.x gRPC (io.vertx:vertx-grpc:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-parent/vertx-grpc)
+        * Vert.x gRPC Client (io.vertx:vertx-grpc-client:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-client)
+        * Vert.x gRPC Common (io.vertx:vertx-grpc-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-common)
+        * Vert.x gRPC Server (io.vertx:vertx-grpc-server:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-grpc-aggregator/vertx-grpc-server)
         * Vert.x URI Template (io.vertx:vertx-uri-template:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-uri-template)
         * Vert.x Web (io.vertx:vertx-web:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-web-parent/vertx-web)
         * Vert.x Web Common (io.vertx:vertx-web-common:4.5.34 - https://github.com/vert-x3/vertx-parent/vertx-ext/vertx-ext-parent/vertx-web-parent/vertx-web-common)

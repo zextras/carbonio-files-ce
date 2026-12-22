@@ -4,8 +4,8 @@
 
 package com.zextras.carbonio.files.config;
 
-import com.zextras.carbonio.files.metrics.DependencyRequests;
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.metrics.DependencyRequests;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService;
 import com.zextras.filestore.api.Filestore;
 import com.zextras.storages.api.StoragesClient;
