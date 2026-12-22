@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class FlywayBootstrapIT extends AbstractFilesIT {
 
   @Test
-  void flywayShouldMigrateSchemaUpToV14() throws Exception {
+  void flywayShouldMigrateSchemaUpToV15() throws Exception {
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
             connection.prepareStatement(
@@ -36,7 +36,35 @@ class FlywayBootstrapIT extends AbstractFilesIT {
                     + " ORDER BY installed_rank DESC LIMIT 1");
         ResultSet resultSet = statement.executeQuery()) {
       assertThat(resultSet.next()).as("at least one successful migration recorded").isTrue();
-      assertThat(resultSet.getString(1)).isEqualTo("14");
+      assertThat(resultSet.getString(1)).isEqualTo("15");
+    }
+  }
+
+  @Test
+  void usageGaugeIndexesShouldExistAndBeValidAndV15ShouldBeRecordedSuccessful() throws Exception {
+    List<String> valid = new ArrayList<>();
+    try (Connection connection = jdbcConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid"
+                    + " WHERE i.indisvalid AND c.relname IN ('revision_timestamp',"
+                    + " 'node_active_file_owner_id', 'node_trashed_node_id')");
+        ResultSet resultSet = statement.executeQuery()) {
+      while (resultSet.next()) {
+        valid.add(resultSet.getString(1));
+      }
+    }
+    assertThat(valid)
+        .containsExactlyInAnyOrder(
+            "revision_timestamp", "node_active_file_owner_id", "node_trashed_node_id");
+    try (Connection connection = jdbcConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "SELECT success FROM flyway_schema_history WHERE version = '15'");
+        ResultSet resultSet = statement.executeQuery()) {
+      assertThat(resultSet.next()).as("V15 recorded").isTrue();
+      assertThat(resultSet.getBoolean(1)).isTrue();
+      assertThat(resultSet.next()).isFalse();
     }
   }
 

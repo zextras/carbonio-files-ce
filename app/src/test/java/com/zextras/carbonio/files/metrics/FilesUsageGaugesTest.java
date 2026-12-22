@@ -108,6 +108,7 @@ class FilesUsageGaugesTest {
     String trashedChildOwner = UUID.randomUUID().toString();
     String hiddenOwner = UUID.randomUUID().toString();
     String folderOnlyOwner = UUID.randomUUID().toString();
+    String multiFileOwner = UUID.randomUUID().toString();
     String recentEditor = UUID.randomUUID().toString();
     String oldEditor = UUID.randomUUID().toString();
     long now = System.currentTimeMillis();
@@ -130,6 +131,10 @@ class FilesUsageGaugesTest {
                       false);
               node(hiddenOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", true);
               node(folderOnlyOwner, NodeType.FOLDER, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(multiFileOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(multiFileOwner, NodeType.IMAGE, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(multiFileOwner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
+              node(null, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
               entityManager.persist(version(visible, recentEditor, now, 1, 100));
               entityManager.persist(version(visible, oldEditor, old, 2, 50));
               entityManager.persist(version(visible, recentEditor, now, 3, 1000));
@@ -175,7 +180,7 @@ class FilesUsageGaugesTest {
     Assertions.assertThat(suppliers.value("carbonio.usage.files.bytes").longValue())
         .isEqualTo(bytesBefore + 1150);
     Assertions.assertThat(suppliers.value("carbonio.usage.files.owners").longValue())
-        .isEqualTo(ownersBefore + 1);
+        .isEqualTo(ownersBefore + 2);
     Assertions.assertThat(
             suppliers.value("carbonio.usage.files.active.writers.last30d").longValue())
         .isEqualTo(activeBefore + 1);
@@ -201,6 +206,93 @@ class FilesUsageGaugesTest {
         .isEqualTo(1);
     Assertions.assertThat(delta(links, linksBefore, "state", "protected", "expired", "true"))
         .isZero();
+  }
+
+  @Test
+  void givenMixedNodesTheRewrittenQueriesShouldMatchTheOriginalSemantics() {
+    String owner = UUID.randomUUID().toString();
+    String otherOwner = UUID.randomUUID().toString();
+    long now = System.currentTimeMillis();
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              String active = node(owner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              String activeFolder = node(owner, NodeType.FOLDER, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              String nested =
+                  node(
+                      otherOwner,
+                      NodeType.TEXT,
+                      activeFolder,
+                      "LOCAL_ROOT," + activeFolder,
+                      false);
+              String trashedTop = node(owner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
+              String trashedFolder =
+                  node(owner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
+              String trashedDeep =
+                  node(
+                      otherOwner,
+                      NodeType.TEXT,
+                      trashedFolder,
+                      "TRASH_ROOT," + trashedFolder,
+                      false);
+              node(null, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(otherOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", true);
+              entityManager.persist(version(active, owner, now, 1, 10));
+              entityManager.persist(version(nested, otherOwner, now - 29L * 24 * 3_600_000, 1, 10));
+              entityManager.persist(version(trashedDeep, otherOwner, now, 1, 10));
+              entityManager.persist(version(trashedTop, UUID.randomUUID().toString(), now, 1, 10));
+              entityManager.persist(version(active, UUID.randomUUID().toString(), now - 31L * 24 * 3_600_000, 2, 10));
+              for (String id : List.of(active, nested, trashedTop, trashedFolder, trashedDeep)) {
+                entityManager.persist(link(id, null, null));
+                entityManager.persist(link(id, now - 1_000, "code"));
+              }
+            });
+
+    long oldOwners =
+        entityManager
+            .createQuery(
+                "select count(distinct n.mOwnerId) from Node n where n.mNodeCategory = 2"
+                    + " and n.mHidden = false and n.mParentId is distinct from 'TRASH_ROOT'"
+                    + " and (n.mAncestorIds is null or (n.mAncestorIds <> 'TRASH_ROOT'"
+                    + " and n.mAncestorIds not like 'TRASH!_ROOT,%' escape '!'))",
+                Long.class)
+            .getSingleResult();
+    long since = now - 30L * 24 * 3_600_000;
+    long oldWriters =
+        entityManager
+            .createQuery(
+                "select count(distinct f.mLastEditorId) from FileVersion f"
+                    + " where f.mUpdatedAt > :since",
+                Long.class)
+            .setParameter("since", since)
+            .getSingleResult();
+    Object[] oldLinks =
+        entityManager
+            .createQuery(
+                "select sum(case when l.accessCode is null then 1 else 0 end),"
+                    + " sum(case when l.accessCode is not null then 1 else 0 end)"
+                    + " from Link l, Node n where n.mId = l.nodeId"
+                    + " and n.mParentId is distinct from 'TRASH_ROOT' and (n.mAncestorIds is null"
+                    + " or (n.mAncestorIds <> 'TRASH_ROOT'"
+                    + " and n.mAncestorIds not like 'TRASH!_ROOT,%' escape '!'))",
+                Object[].class)
+            .getSingleResult();
+
+    CapturingUsageGauges suppliers = new CapturingUsageGauges();
+    usageGauges.define(suppliers);
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.owners").longValue())
+        .isEqualTo(oldOwners);
+    Assertions.assertThat(
+            suppliers.value("carbonio.usage.files.active.writers.last30d").longValue())
+        .isEqualTo(oldWriters);
+    Map<Map<String, String>, Long> links =
+        suppliers.rowsByTags("carbonio.usage.files.public.links");
+    Assertions.assertThat(
+            links.get(CapturingUsageGauges.tags("state", "active", "protected", "false")))
+        .isEqualTo(((Number) oldLinks[0]).longValue());
+    Assertions.assertThat(
+            links.get(CapturingUsageGauges.tags("state", "expired", "protected", "true")))
+        .isEqualTo(((Number) oldLinks[1]).longValue());
   }
 
   private static long delta(
