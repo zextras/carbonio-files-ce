@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 /**
  * {@code GET /internal/metrics} is an unauthenticated route served by the
  * carbonio-quarkus-extensions metrics extension. Prometheus 3.x refuses a scrape whose Content-Type
- * is not the text format 0.0.4 (or OpenMetrics), so the header is asserted for requests with and
- * without an {@code Accept} header.
+ * is not one it can parse. The assertions that parse the exposition send {@code Accept:
+ * text/plain;version=0.0.4}, as a scrape does; a request without {@code Accept} gets OpenMetrics.
  */
 class MetricsApiIT extends AbstractFilesIT {
 
@@ -50,7 +50,8 @@ class MetricsApiIT extends AbstractFilesIT {
   @Test
   void givenNoAuthenticationTheMetricsEndpointShouldServeTheCarbonioMetrics() {
     // When
-    Response response = RestAssured.given().get("/internal/metrics");
+    Response response =
+        RestAssured.given().header("Accept", PROMETHEUS_TEXT).get("/internal/metrics");
 
     // Then
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
@@ -123,7 +124,12 @@ class MetricsApiIT extends AbstractFilesIT {
     AssertionError last;
     do {
       try {
-        assertUsageGauges(RestAssured.given().get("/internal/metrics").getBody().asString());
+        assertUsageGauges(
+            RestAssured.given()
+                .header("Accept", PROMETHEUS_TEXT)
+                .get("/internal/metrics")
+                .getBody()
+                .asString());
         return;
       } catch (AssertionError e) {
         last = e;
@@ -137,10 +143,14 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(body.lines())
         .anyMatch(
             line ->
-                line.startsWith("carbonio_usage_files_nodes{") && line.contains("type=\"text\""))
+                isSeries(line, "carbonio_usage_files_nodes", "type=\"text\"", "state=\"active\""))
+        .anyMatch(
+            line ->
+                isSeries(
+                    line, "carbonio_usage_files_nodes", "type=\"folder\"", "state=\"trashed\""))
         .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
         .anyMatch(line -> line.startsWith("carbonio_usage_files_owners{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last30d{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_writers_last30d{"))
         .anyMatch(
             line ->
                 isSeries(
@@ -349,7 +359,12 @@ class MetricsApiIT extends AbstractFilesIT {
   }
 
   private static double seriesValue(String metric, String... labels) {
-    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
+    String body =
+        RestAssured.given()
+            .header("Accept", PROMETHEUS_TEXT)
+            .get("/internal/metrics")
+            .getBody()
+            .asString();
     return body.lines()
         .filter(line -> isSeries(line, metric, labels))
         .mapToDouble(line -> Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1)))
@@ -387,7 +402,12 @@ class MetricsApiIT extends AbstractFilesIT {
     String errorCode = failure.jsonPath().getString("errors[0].extensions.errorCode");
     Assertions.assertThat(errorCode).isEqualTo("NODE_NOT_FOUND");
 
-    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
+    String body =
+        RestAssured.given()
+            .header("Accept", PROMETHEUS_TEXT)
+            .get("/internal/metrics")
+            .getBody()
+            .asString();
     Assertions.assertThat(body.lines())
         .anyMatch(operationsSeries("getNode", "SUCCESS", "none"))
         .anyMatch(operationsSeries("getNode", "CLIENT_ERROR", errorCode));
@@ -402,11 +422,10 @@ class MetricsApiIT extends AbstractFilesIT {
     return graphql(query, COOKIE);
   }
 
-  private static Predicate<String> operationsSeries(
-      String operation, String outcome, String error) {
+  private static Predicate<String> operationsSeries(String field, String outcome, String error) {
     return line ->
         line.startsWith("carbonio_graphql_operations_seconds_count{")
-            && line.contains("operation=\"" + operation + "\"")
+            && line.contains("field=\"" + field + "\"")
             && line.contains("type=\"query\"")
             && line.contains("outcome=\"" + outcome + "\"")
             && line.contains("error=\"" + error + "\"")
@@ -414,7 +433,26 @@ class MetricsApiIT extends AbstractFilesIT {
   }
 
   @Test
-  void givenNoAcceptHeaderTheMetricsEndpointShouldStillServeAValidContentType() throws Exception {
+  void givenPrometheusDefaultAcceptHeaderTheMetricsEndpointShouldServeTextFormat004() {
+    Response response =
+        RestAssured.given()
+            .header(
+                "Accept",
+                "application/vnd.google.protobuf;proto=io.prometheus.client.MetricFamily;"
+                    + "encoding=delimited;q=0.6,"
+                    + "application/openmetrics-text;version=1.0.0;escaping=allow-utf-8;q=0.5,"
+                    + "application/openmetrics-text;version=0.0.1;q=0.4,"
+                    + "text/plain;version=1.0.0;escaping=allow-utf-8;q=0.3,"
+                    + "text/plain;version=0.0.4;q=0.2,*/*;q=0.1")
+            .get("/internal/metrics");
+
+    Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    Assertions.assertThat(response.getContentType()).matches(VALID_CONTENT_TYPE);
+    Assertions.assertThat(response.getBody().asString()).contains("carbonio_files_uploads_total");
+  }
+
+  @Test
+  void givenNoAcceptHeaderTheMetricsEndpointShouldServeOpenMetrics() throws Exception {
     // When
     HttpRequest request =
         HttpRequest.newBuilder(
@@ -428,6 +466,9 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(response.statusCode()).isEqualTo(200);
     Assertions.assertThat(response.headers().firstValue("Content-Type"))
         .hasValueSatisfying(
-            contentType -> Assertions.assertThat(contentType).matches(VALID_CONTENT_TYPE));
+            contentType ->
+                Assertions.assertThat(contentType).startsWith("application/openmetrics-text"));
+    Assertions.assertThat(response.body()).contains("carbonio_files_uploads_total{");
+    Assertions.assertThat(response.body().stripTrailing()).endsWith("# EOF");
   }
 }

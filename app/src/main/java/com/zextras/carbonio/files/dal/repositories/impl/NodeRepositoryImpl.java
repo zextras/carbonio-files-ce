@@ -38,7 +38,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1409,21 +1408,6 @@ public class NodeRepositoryImpl implements NodeRepository {
     public PageToken() {}
   }
 
-  @Override
-  public Map<NodeType, Long> countByType() {
-    Map<NodeType, Long> counts = new EnumMap<>(NodeType.class);
-    entityManager
-        .createQuery(
-            "select n.mNodeType, count(n) from Node n where n.mNodeType <> :root"
-                + " group by n.mNodeType",
-            Object[].class)
-        .setParameter("root", NodeType.ROOT)
-        .setHint("jakarta.persistence.query.timeout", 60_000)
-        .getResultList()
-        .forEach(row -> counts.put((NodeType) row[0], (Long) row[1]));
-    return counts;
-  }
-
   static final String NOT_TRASHED_PREDICATE =
       "n.mParentId is distinct from :trash and (n.mAncestorIds is null or"
           + " (n.mAncestorIds <> :trashRoot and n.mAncestorIds not like :trashPrefix escape '!'))";
@@ -1434,6 +1418,29 @@ public class NodeRepositoryImpl implements NodeRepository {
     query.setParameter(
         "trashPrefix", escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR) + "%");
     return query;
+  }
+
+  @Override
+  public List<NodeCount> countByTypeAndState() {
+    List<Object[]> rows =
+        bindNotTrashedParameters(
+                entityManager.createQuery(
+                    "select n.mNodeType, count(n), sum(case when "
+                        + NOT_TRASHED_PREDICATE
+                        + " then 1 else 0 end) from Node n where n.mNodeType <> :root"
+                        + " group by n.mNodeType",
+                    Object[].class))
+            .setParameter("root", NodeType.ROOT)
+            .setHint("jakarta.persistence.query.timeout", 60_000)
+            .getResultList();
+    List<NodeCount> counts = new ArrayList<>();
+    for (Object[] row : rows) {
+      long total = ((Number) row[1]).longValue();
+      long active = ((Number) row[2]).longValue();
+      counts.add(new NodeCount((NodeType) row[0], false, active));
+      counts.add(new NodeCount((NodeType) row[0], true, total - active));
+    }
+    return counts;
   }
 
   @Override

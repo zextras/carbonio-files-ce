@@ -16,13 +16,20 @@ import org.junit.jupiter.api.Test;
 @QuarkusTestResource(FilesStackTestResource.class)
 class SchedulerMetricsTest {
 
+  private static final String PROMETHEUS_TEXT = "text/plain;version=0.0.4";
+
   @Inject PurgeService purgeService;
 
   @Test
   void givenAScheduledMethodRunTheSchedulerTimerShouldBeExported() {
     purgeService.scheduledReservationPurge();
 
-    String body = RestAssured.given().get("/internal/metrics").getBody().asString();
+    String body =
+        RestAssured.given()
+            .header("Accept", PROMETHEUS_TEXT)
+            .get("/internal/metrics")
+            .getBody()
+            .asString();
     Assertions.assertThat(body.lines())
         .anyMatch(
             l ->

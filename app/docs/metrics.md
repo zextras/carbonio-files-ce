@@ -5,14 +5,19 @@ Scraped from `GET /internal/metrics`. The usage gauges are database-wide and ref
 keeps its last value if a later refresh fails. The counters are in-memory, start at 0 on every boot
 and every series exists from startup.
 
+The endpoint negotiates the format with the `Accept` header: a Prometheus scrape (text 0.0.4, which
+is also what Prometheus 3's default `Accept` gets) receives `text/plain; version=0.0.4`; a request
+without `Accept` or with `*/*` receives OpenMetrics (`application/openmetrics-text`, `_total` on the
+sample lines only, body ending with `# EOF`). Series names are the same in both.
+
 ## Usage gauges
 
 | Metric | Labels | Meaning |
 | ------ | ------ | ------- |
-| `carbonio_usage_files_nodes` | `type` | Nodes by type, roots excluded |
+| `carbonio_usage_files_nodes` | `type`, `state` | Nodes by type (lowercase node type, root nodes excluded) and state. `state`: `active`, `trashed` (a trashed top node or any descendant of one). Nodes of closed accounts are included. Every type and state combination exists, at 0 when empty |
 | `carbonio_usage_files_bytes` | | Bytes of all stored versions, trash and closed accounts included |
 | `carbonio_usage_files_owners` | | Distinct owners of at least one visible file (not hidden, not trashed) |
-| `carbonio_usage_files_active_users_last30d` | | Distinct editors of a version written in the last 30 days |
+| `carbonio_usage_files_active_writers_last30d` | | Distinct users who wrote a file version in the last 30 days (an internal upload counts the target account) |
 | `carbonio_usage_files_shares` | `permission`, `origin` | Direct shares. `permission`: `read_only`, `read_and_write`, `read_and_share`, `read_write_and_share`. `origin`: `share`, `invite` (created via a collaboration link) |
 | `carbonio_usage_files_public_links` | `state`, `protected` | Public links of nodes that are not trashed (a link on a trashed node, or on a descendant of a trashed folder, is not counted). `state`: `active`, `expired`. `protected`: `true` when an access code is set |
 

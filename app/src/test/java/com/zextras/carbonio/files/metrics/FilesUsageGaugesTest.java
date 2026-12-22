@@ -11,18 +11,15 @@ import com.zextras.carbonio.files.dal.dao.ebean.Link;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeType;
 import com.zextras.carbonio.files.dal.dao.ebean.Share;
-import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageGauges;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -48,30 +45,63 @@ class FilesUsageGaugesTest {
   }
 
   @Test
-  void givenKnownNodesTheUsageSupplierShouldReportTheirAmounts() {
-    Map<String, Supplier<?>> suppliers = new HashMap<>();
-    usageGauges.define(capturing(suppliers));
-    Assertions.assertThat(suppliers).containsKey("carbonio.usage.files.nodes");
-    Map<String, Long> nodesBefore = nodes(suppliers);
+  void givenNodesTheNodesGaugeShouldSeparateActiveFromTrashedPerType() {
+    CapturingUsageGauges gauges = new CapturingUsageGauges();
+    usageGauges.define(gauges);
+    Map<Map<String, String>, Long> before = gauges.rowsByTags("carbonio.usage.files.nodes");
+    String owner = UUID.randomUUID().toString();
 
-    seed();
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              node(owner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(owner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
+              node(owner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
+              node(owner, NodeType.IMAGE, "LOCAL_ROOT", "LOCAL_ROOT", true);
+              String trashedFolder =
+                  node(owner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
+              String deepFolder =
+                  node(owner, NodeType.FOLDER, trashedFolder, "TRASH_ROOT," + trashedFolder, false);
+              node(
+                  owner,
+                  NodeType.TEXT,
+                  deepFolder,
+                  "TRASH_ROOT," + trashedFolder + "," + deepFolder,
+                  false);
+              node(owner, NodeType.FOLDER, "LOCAL_ROOT", "LOCAL_ROOT", false);
+            });
 
-    Map<String, Long> nodes = nodes(suppliers);
-    Assertions.assertThat(nodes).doesNotContainKey("root").hasSize(10);
-    Assertions.assertThat(nodes.get("text")).isEqualTo(nodesBefore.get("text") + 2);
-    Assertions.assertThat(nodes.get("image")).isEqualTo(nodesBefore.get("image") + 1);
-    Assertions.assertThat(nodes.get("folder")).isEqualTo(nodesBefore.get("folder") + 1);
+    Map<Map<String, String>, Long> after = gauges.rowsByTags("carbonio.usage.files.nodes");
+    Assertions.assertThat(after).hasSize((NodeType.values().length - 1) * 2);
+    Assertions.assertThat(after.keySet()).noneMatch(tags -> "root".equals(tags.get("type")));
+    Assertions.assertThat(nodeDelta(after, before, "text", "active")).isEqualTo(2);
+    Assertions.assertThat(nodeDelta(after, before, "text", "trashed")).isEqualTo(2);
+    Assertions.assertThat(nodeDelta(after, before, "image", "active")).isEqualTo(1);
+    Assertions.assertThat(nodeDelta(after, before, "image", "trashed")).isZero();
+    Assertions.assertThat(nodeDelta(after, before, "folder", "active")).isEqualTo(1);
+    Assertions.assertThat(nodeDelta(after, before, "folder", "trashed")).isEqualTo(2);
+  }
+
+  private static long nodeDelta(
+      Map<Map<String, String>, Long> after,
+      Map<Map<String, String>, Long> before,
+      String type,
+      String state) {
+    Map<String, String> key = CapturingUsageGauges.tags("type", type, "state", state);
+    return after.get(key) - before.get(key);
   }
 
   @Test
   void givenFilesVersionsSharesAndLinksTheUsageSuppliersShouldReportOnlyWhatIsStoredAndVisible() {
-    Map<String, Supplier<?>> suppliers = new HashMap<>();
-    usageGauges.define(capturing(suppliers));
-    long bytesBefore = number(suppliers, "carbonio.usage.files.bytes");
-    long ownersBefore = number(suppliers, "carbonio.usage.files.owners");
-    long activeBefore = number(suppliers, "carbonio.usage.files.active.users.last30d");
-    Map<List<String>, Long> sharesBefore = labelled(suppliers, "carbonio.usage.files.shares");
-    Map<List<String>, Long> linksBefore = labelled(suppliers, "carbonio.usage.files.public.links");
+    CapturingUsageGauges suppliers = new CapturingUsageGauges();
+    usageGauges.define(suppliers);
+    long bytesBefore = suppliers.value("carbonio.usage.files.bytes").longValue();
+    long ownersBefore = suppliers.value("carbonio.usage.files.owners").longValue();
+    long activeBefore = suppliers.value("carbonio.usage.files.active.writers.last30d").longValue();
+    Map<Map<String, String>, Long> sharesBefore =
+        suppliers.rowsByTags("carbonio.usage.files.shares");
+    Map<Map<String, String>, Long> linksBefore =
+        suppliers.rowsByTags("carbonio.usage.files.public.links");
 
     String visibleOwner = UUID.randomUUID().toString();
     String trashedTopOwner = UUID.randomUUID().toString();
@@ -142,84 +172,46 @@ class FilesUsageGaugesTest {
               entityManager.persist(link(trashedChild, now - 3_600_000, null));
             });
 
-    Assertions.assertThat(number(suppliers, "carbonio.usage.files.bytes"))
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.bytes").longValue())
         .isEqualTo(bytesBefore + 1150);
-    Assertions.assertThat(number(suppliers, "carbonio.usage.files.owners"))
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.owners").longValue())
         .isEqualTo(ownersBefore + 1);
-    Assertions.assertThat(number(suppliers, "carbonio.usage.files.active.users.last30d"))
+    Assertions.assertThat(
+            suppliers.value("carbonio.usage.files.active.writers.last30d").longValue())
         .isEqualTo(activeBefore + 1);
-    Map<List<String>, Long> shares = labelled(suppliers, "carbonio.usage.files.shares");
+    Map<Map<String, String>, Long> shares = suppliers.rowsByTags("carbonio.usage.files.shares");
     Assertions.assertThat(shares).hasSize(8);
-    Assertions.assertThat(delta(shares, sharesBefore, "read_only", "share")).isEqualTo(1);
-    Assertions.assertThat(delta(shares, sharesBefore, "read_and_write", "invite")).isEqualTo(1);
+    Assertions.assertThat(delta(shares, sharesBefore, "permission", "origin", "read_only", "share"))
+        .isEqualTo(1);
+    Assertions.assertThat(
+            delta(shares, sharesBefore, "permission", "origin", "read_and_write", "invite"))
+        .isEqualTo(1);
     Assertions.assertThat(
             shares.values().stream().mapToLong(Long::longValue).sum()
                 - sharesBefore.values().stream().mapToLong(Long::longValue).sum())
         .isEqualTo(2);
-    Map<List<String>, Long> links = labelled(suppliers, "carbonio.usage.files.public.links");
+    Map<Map<String, String>, Long> links =
+        suppliers.rowsByTags("carbonio.usage.files.public.links");
     Assertions.assertThat(links).hasSize(4);
-    Assertions.assertThat(delta(links, linksBefore, "active", "false")).isEqualTo(1);
-    Assertions.assertThat(delta(links, linksBefore, "active", "true")).isEqualTo(1);
-    Assertions.assertThat(delta(links, linksBefore, "expired", "false")).isEqualTo(1);
-    Assertions.assertThat(delta(links, linksBefore, "expired", "true")).isZero();
+    Assertions.assertThat(delta(links, linksBefore, "state", "protected", "active", "false"))
+        .isEqualTo(1);
+    Assertions.assertThat(delta(links, linksBefore, "state", "protected", "active", "true"))
+        .isEqualTo(1);
+    Assertions.assertThat(delta(links, linksBefore, "state", "protected", "expired", "false"))
+        .isEqualTo(1);
+    Assertions.assertThat(delta(links, linksBefore, "state", "protected", "expired", "true"))
+        .isZero();
   }
 
   private static long delta(
-      Map<List<String>, Long> after, Map<List<String>, Long> before, String first, String second) {
-    List<String> key = List.of(first, second);
+      Map<Map<String, String>, Long> after,
+      Map<Map<String, String>, Long> before,
+      String firstKey,
+      String secondKey,
+      String first,
+      String second) {
+    Map<String, String> key = CapturingUsageGauges.tags(firstKey, first, secondKey, second);
     return after.get(key) - before.get(key);
-  }
-
-  private static long number(Map<String, Supplier<?>> suppliers, String name) {
-    return ((Number) suppliers.get(name).get()).longValue();
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<List<String>, Long> labelled(Map<String, Supplier<?>> suppliers, String name) {
-    return (Map<List<String>, Long>) suppliers.get(name).get();
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Long> nodes(Map<String, Supplier<?>> suppliers) {
-    return (Map<String, Long>) suppliers.get("carbonio.usage.files.nodes").get();
-  }
-
-  private static UsageGauges capturing(Map<String, Supplier<?>> suppliers) {
-    return new UsageGauges() {
-      @Override
-      public void gauge(String name, Supplier<? extends Number> supplier) {
-        suppliers.put(name, supplier);
-      }
-
-      @Override
-      public void byLabel(
-          String name, String label, Supplier<? extends Map<String, ? extends Number>> supplier) {
-        suppliers.put(name, supplier);
-      }
-
-      @Override
-      public void byLabels(
-          String name,
-          List<String> labels,
-          Supplier<? extends Map<List<String>, ? extends Number>> supplier) {
-        suppliers.put(name, supplier);
-      }
-    };
-  }
-
-  private void seed() {
-    QuarkusTransaction.requiringNew()
-        .run(
-            () -> {
-              node(NodeType.TEXT);
-              node(NodeType.TEXT);
-              node(NodeType.IMAGE);
-              node(NodeType.FOLDER);
-            });
-  }
-
-  private void node(NodeType type) {
-    node("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", type, "LOCAL_ROOT", "LOCAL_ROOT", false);
   }
 
   private String node(

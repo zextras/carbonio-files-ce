@@ -92,7 +92,8 @@ class UploadFileApiIT extends AbstractFilesIT {
    * rather than an absolute value so the check is order-independent across tests in this class.
    */
   protected static double uploadCounterValue() {
-    Response response = RestAssured.given().get("/internal/metrics");
+    Response response =
+        RestAssured.given().header("Accept", PROMETHEUS_TEXT).get("/internal/metrics");
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
     for (String line : response.getBody().asString().split("\n")) {
       if (line.startsWith("carbonio_files_uploads_total")

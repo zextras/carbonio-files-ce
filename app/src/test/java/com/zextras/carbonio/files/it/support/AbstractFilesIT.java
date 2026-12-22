@@ -91,6 +91,8 @@ import org.junit.jupiter.api.AfterEach;
 @WithTestResource(FilesStackTestResource.class)
 public abstract class AbstractFilesIT {
 
+  protected static final String PROMETHEUS_TEXT = "text/plain;version=0.0.4";
+
   /**
    * The fixed root-folder pseudo-id accepted by {@code createFolder}/{@code upload}'s ParentId
    * header.

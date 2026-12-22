@@ -25,7 +25,11 @@ class OperationalMetricsApiIT extends AbstractFilesIT {
   }
 
   private static String scrape() {
-    return RestAssured.given().get("/internal/metrics").getBody().asString();
+    return RestAssured.given()
+        .header("Accept", PROMETHEUS_TEXT)
+        .get("/internal/metrics")
+        .getBody()
+        .asString();
   }
 
   @Test
@@ -86,7 +90,8 @@ class OperationalMetricsApiIT extends AbstractFilesIT {
     double downloads = requests("download", "success");
 
     String nodeId =
-        seedFile("operational.txt", LOCAL_ROOT, "operational".getBytes(StandardCharsets.UTF_8), COOKIE);
+        seedFile(
+            "operational.txt", LOCAL_ROOT, "operational".getBytes(StandardCharsets.UTF_8), COOKIE);
     Assertions.assertThat(download(nodeId, COOKIE).getStatusCode()).isEqualTo(200);
 
     Assertions.assertThat(requests("upload", "success")).isGreaterThan(uploads);

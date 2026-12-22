@@ -13,6 +13,7 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageGauges;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageMetrics;
+import io.micrometer.core.instrument.Tags;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
@@ -28,6 +29,11 @@ public class FilesUsageGauges implements UsageMetrics {
   private enum ShareOrigin {
     SHARE,
     INVITE
+  }
+
+  private enum NodeState {
+    ACTIVE,
+    TRASHED
   }
 
   private enum LinkState {
@@ -70,69 +76,108 @@ public class FilesUsageGauges implements UsageMetrics {
 
   @Override
   public void define(UsageGauges gauges) {
-    gauges.byLabel("carbonio.usage.files.nodes", "type", this::nodesByType);
-    gauges.gauge(
-        "carbonio.usage.files.bytes",
-        () -> transactions.inNewTransaction(fileVersionRepository::sumSizes));
-    gauges.gauge(
-        "carbonio.usage.files.owners",
-        () -> transactions.inNewTransaction(nodeRepository::countFileOwners));
-    gauges.gauge("carbonio.usage.files.active.users.last30d", this::activeUsers);
-    gauges.byLabels(
-        "carbonio.usage.files.shares", List.of("permission", "origin"), this::sharesByLabels);
-    gauges.byLabels(
-        "carbonio.usage.files.public.links", List.of("state", "protected"), this::linksByLabels);
+    gauges
+        .multiGauge("carbonio.usage.files.nodes")
+        .description(
+            "Nodes by type (root nodes excluded) and state: trashed is a trashed top node or any"
+                + " of its descendants. Nodes of closed accounts are included")
+        .tagKeys("type", "state")
+        .rows(this::nodesByTypeAndState);
+    gauges
+        .gauge("carbonio.usage.files.bytes")
+        .description(
+            "Bytes of all stored file versions, trashed nodes and closed accounts included")
+        .baseUnit("bytes")
+        .value(() -> transactions.inNewTransaction(fileVersionRepository::sumSizes));
+    gauges
+        .gauge("carbonio.usage.files.owners")
+        .description("Distinct owners of at least one visible file (not hidden, not trashed)")
+        .value(() -> transactions.inNewTransaction(nodeRepository::countFileOwners));
+    gauges
+        .gauge("carbonio.usage.files.active.writers.last30d")
+        .description("Distinct users who wrote a file version in the last 30 days")
+        .value(this::activeWriters);
+    gauges
+        .multiGauge("carbonio.usage.files.shares")
+        .description(
+            "Direct shares by permission and origin (share, or invite created via a"
+                + " collaboration link)")
+        .tagKeys("permission", "origin")
+        .rows(this::sharesByLabels);
+    gauges
+        .multiGauge("carbonio.usage.files.public.links")
+        .description(
+            "Public links of nodes that are not trashed, by expiration state and by presence of"
+                + " an access code")
+        .tagKeys("state", "protected")
+        .rows(this::linksByLabels);
   }
 
-  private Map<String, Long> nodesByType() {
-    Map<NodeType, Long> counts = transactions.inNewTransaction(nodeRepository::countByType);
-    Map<String, Long> byType = new LinkedHashMap<>();
+  private Map<Tags, Long> nodesByTypeAndState() {
+    List<NodeRepository.NodeCount> counts =
+        transactions.inNewTransaction(nodeRepository::countByTypeAndState);
+    Map<Tags, Long> rows = new LinkedHashMap<>();
     for (NodeType type : NodeType.values()) {
       if (type != NodeType.ROOT) {
-        byType.put(type.name().toLowerCase(Locale.ROOT), counts.getOrDefault(type, 0L));
+        for (NodeState state : NodeState.values()) {
+          rows.put(Tags.of("type", label(type), "state", label(state)), 0L);
+        }
       }
     }
-    return byType;
+    for (NodeRepository.NodeCount count : counts) {
+      if (count.type() != NodeType.ROOT) {
+        NodeState state = count.trashed() ? NodeState.TRASHED : NodeState.ACTIVE;
+        rows.merge(
+            Tags.of("type", label(count.type()), "state", label(state)), count.count(), Long::sum);
+      }
+    }
+    return rows;
   }
 
-  private long activeUsers() {
+  private long activeWriters() {
     long since = System.currentTimeMillis() - ACTIVE_WINDOW_MILLIS;
     return transactions.inNewTransaction(() -> fileVersionRepository.countEditorsSince(since));
   }
 
-  private Map<List<String>, Long> sharesByLabels() {
+  private Map<Tags, Long> sharesByLabels() {
     List<ShareRepository.ShareCount> counts =
         transactions.inNewTransaction(shareRepository::countDirectByRightsAndOrigin);
-    Map<List<String>, Long> byLabels = new LinkedHashMap<>();
+    Map<Tags, Long> byLabels = new LinkedHashMap<>();
     for (SharePermission permission : PERMISSIONS.values()) {
       for (ShareOrigin origin : ShareOrigin.values()) {
-        byLabels.put(List.of(label(permission), label(origin)), 0L);
+        byLabels.put(Tags.of("permission", label(permission), "origin", label(origin)), 0L);
       }
     }
     for (ShareRepository.ShareCount count : counts) {
       SharePermission permission = PERMISSIONS.get(count.rights());
       if (permission != null) {
         ShareOrigin origin = count.createdViaLink() ? ShareOrigin.INVITE : ShareOrigin.SHARE;
-        byLabels.merge(List.of(label(permission), label(origin)), count.count(), Long::sum);
+        byLabels.merge(
+            Tags.of("permission", label(permission), "origin", label(origin)),
+            count.count(),
+            Long::sum);
       }
     }
     return byLabels;
   }
 
-  private Map<List<String>, Long> linksByLabels() {
+  private Map<Tags, Long> linksByLabels() {
     long now = System.currentTimeMillis();
     List<LinkRepository.LinkCount> counts =
         transactions.inNewTransaction(() -> linkRepository.countByStateAndProtection(now));
-    Map<List<String>, Long> byLabels = new LinkedHashMap<>();
+    Map<Tags, Long> byLabels = new LinkedHashMap<>();
     for (LinkState state : LinkState.values()) {
       for (boolean protectedByCode : List.of(false, true)) {
-        byLabels.put(List.of(label(state), String.valueOf(protectedByCode)), 0L);
+        byLabels.put(
+            Tags.of("state", label(state), "protected", String.valueOf(protectedByCode)), 0L);
       }
     }
     for (LinkRepository.LinkCount count : counts) {
       LinkState state = count.expired() ? LinkState.EXPIRED : LinkState.ACTIVE;
       byLabels.merge(
-          List.of(label(state), String.valueOf(count.protectedByCode())), count.count(), Long::sum);
+          Tags.of("state", label(state), "protected", String.valueOf(count.protectedByCode())),
+          count.count(),
+          Long::sum);
     }
     return byLabels;
   }

@@ -368,8 +368,14 @@ public interface NodeRepository {
    */
   Optional<Long> calculateRelativeFolderSize(String folderId, String userId);
 
-  /** Counts the nodes of each type except {@link NodeType#ROOT}; a type with no node is absent. */
-  Map<NodeType, Long> countByType();
+  /** Number of nodes of a type, either all trashed (top node or descendant) or all not trashed. */
+  record NodeCount(NodeType type, boolean trashed, long count) {}
+
+  /**
+   * Counts the nodes by type and trashed state in a single query, {@link NodeType#ROOT} excluded;
+   * hidden nodes (closed accounts) are included and a type with no node is absent.
+   */
+  List<NodeCount> countByTypeAndState();
 
   /**
    * Counts the distinct owners of at least one visible file: not hidden (closed accounts) and not
