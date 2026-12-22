@@ -49,7 +49,6 @@ public class MigrationKeepAliveCallback implements Callback {
   public synchronized void handle(Event event, Context context) {
     switch (event) {
       case BEFORE_MIGRATE -> {
-        recordBackendPid(context);
         progress.tick("Starting database migrations");
         stop();
         keepAlive = MigrationKeepAlive.systemd(dataSource.get(), progress);

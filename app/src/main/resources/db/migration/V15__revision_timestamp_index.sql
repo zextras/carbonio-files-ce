@@ -2,4 +2,4 @@
 --
 -- SPDX-License-Identifier: AGPL-3.0-only
 
-CREATE INDEX CONCURRENTLY IF NOT EXISTS revision_timestamp ON revision (timestamp);
+CREATE INDEX IF NOT EXISTS revision_timestamp ON revision (timestamp);

@@ -28,17 +28,17 @@ large installs (10M nodes: owners 9 s to 0.1 s, writers 1.7 s to 0.1 s, links 0.
 
 - `revision_timestamp`, for the writers query;
 - `node_active_file_owner_id`, a partial index over visible files, for the owners query;
-- `node_trashed_node_id`, a partial index over trashed nodes, for the links query.
+- `node_trashed_node_id`, a partial index over trashed nodes (the top trashed node and its descendants), for the links query.
 
-All usage queries share a 120 s timeout. The indexes are built one per migration (V15 to V17) with
-`CREATE INDEX CONCURRENTLY`, so writes are not blocked, and Flyway runs with its PostgreSQL
-transactional lock off (otherwise the statement waits forever). Files runs as a systemd
-`Type=notify` service with `TimeoutStartSec=120s` (`package/carbonio-files.service`); while the
-migrations run it keeps extending the start timeout as long as Flyway progresses or the migration
-backend is active in PostgreSQL, and gives up after 10 minutes without progress. Creating the
-indexes by hand with the statements of the migrations stays possible: the migrations then do
-nothing. If PostgreSQL crashes during a build it leaves an `INVALID` index that `IF NOT EXISTS`
-skips: drop it and create it again.
+All usage queries share a 120 s timeout. Each index is built by a plain `CREATE INDEX IF NOT EXISTS`
+in its own migration (V15, V16, V17), inside the migration transaction. While an index is being built,
+writes on `node` or `revision` wait (seconds on 10M nodes); Files is stopped during its own upgrade
+and is the only writer of its database, so this matters only on multi-node Advanced upgrades, for the
+nodes that are still running. An interrupted build rolls back and leaves no index behind, so the next
+start builds it again. Files runs as a systemd `Type=notify` service with `TimeoutStartSec=120s`
+(`package/carbonio-files.service`); while the migrations run it keeps extending the start timeout as
+long as Flyway progresses or the migration backend is working in PostgreSQL, and stops extending it
+after 10 minutes without progress (a backend waiting on a lock does not count as working).
 
 ## Counters
 

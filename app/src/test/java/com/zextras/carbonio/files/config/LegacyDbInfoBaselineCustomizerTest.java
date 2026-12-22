@@ -184,7 +184,7 @@ class LegacyDbInfoBaselineCustomizerTest {
   private static void migrate(String database) {
     FluentConfiguration configuration = configuration(database);
     new LegacyDbInfoBaselineCustomizer().customize(configuration);
-    new FlywayTransactionalLockCustomizer().customize(configuration);
+    new FlywayMigrationKeepAliveCustomizer(null).customize(configuration);
     configuration.load().migrate();
   }
 

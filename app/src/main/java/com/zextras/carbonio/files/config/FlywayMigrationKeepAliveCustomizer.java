@@ -12,20 +12,19 @@ import java.util.Arrays;
 import javax.sql.DataSource;
 import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
-import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension;
 
 @ApplicationScoped
-public class FlywayTransactionalLockCustomizer implements FlywayConfigurationCustomizer {
+public class FlywayMigrationKeepAliveCustomizer implements FlywayConfigurationCustomizer {
 
-  @Inject DataSource dataSource;
+  private final DataSource dataSource;
 
-  // CREATE INDEX CONCURRENTLY waits forever for the transaction that holds Flyway's default lock
+  @Inject
+  public FlywayMigrationKeepAliveCustomizer(DataSource dataSource) {
+    this.dataSource = dataSource;
+  }
+
   @Override
   public void customize(FluentConfiguration configuration) {
-    configuration
-        .getPluginRegister()
-        .getExact(PostgreSQLConfigurationExtension.class)
-        .setTransactionalLock(false);
     Callback[] existing = configuration.getCallbacks();
     Callback[] all = Arrays.copyOf(existing, existing.length + 1);
     all[existing.length] = new MigrationKeepAliveCallback(() -> dataSource);
