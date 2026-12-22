@@ -35,6 +35,7 @@ class MetricsApiIT extends AbstractFilesIT {
 
   private static final String USER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
   private static final String COOKIE = "ZM_AUTH_TOKEN=fake-token";
+  private static final String INVITEE_COOKIE = "ZM_AUTH_TOKEN=fake-token-b";
 
   private static final Pattern VALID_CONTENT_TYPE =
       Pattern.compile("^text/plain;\\s*version=0\\.0\\.4(;.*)?$");
@@ -92,10 +93,16 @@ class MetricsApiIT extends AbstractFilesIT {
         .anyMatch(
             line ->
                 isSeries(
+                    line,
+                    "carbonio_files_downloads_total",
+                    "source=\"internal\"",
+                    "scope=\"single\""))
+        .noneMatch(
+            line ->
+                isSeries(
                     line, "carbonio_files_downloads_total", "source=\"internal\"", "scope=\"zip\""))
-        .anyMatch(line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"share\""))
-        .anyMatch(
-            line -> isSeries(line, "carbonio_files_shares_granted_total", "origin=\"invite\""))
+        .anyMatch(line -> line.startsWith("carbonio_files_invites_accepted_total{"))
+        .noneMatch(line -> line.startsWith("carbonio_files_shares_granted_total"))
         .anyMatch(line -> line.startsWith("process_resident_memory_bytes"))
         .anyMatch(line -> line.startsWith("jvm_memory_used_bytes"))
         .anyMatch(line -> line.startsWith("jvm_threads_live_threads"))
@@ -205,52 +212,49 @@ class MetricsApiIT extends AbstractFilesIT {
     Response response = download(nodeId, COOKIE);
     Response check =
         RestAssured.given().header("Cookie", COOKIE).get("/download/" + nodeId + "/check");
+    Response emptyZip = downloadMultiple(List.of(UUID.randomUUID().toString()), COOKIE);
     Response missing = download(UUID.randomUUID().toString(), COOKIE);
 
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
     Assertions.assertThat(check.getStatusCode()).isEqualTo(204);
     Assertions.assertThat(missing.getStatusCode()).isEqualTo(404);
+    Assertions.assertThat(emptyZip.getStatusCode()).isEqualTo(200);
     Assertions.assertThat(downloads("user", "single")).isEqualTo(single + 1);
     Assertions.assertThat(downloads("user", "zip")).isEqualTo(zip);
   }
 
   @Test
-  void givenACreatedShareTheShareOriginSeriesShouldGrow() {
+  void givenACreatedShareTheInviteCounterShouldNotGrow() {
     String nodeId = seedFolder("sharedForMetrics", LOCAL_ROOT, COOKIE);
-    double granted = sharesGranted("share");
-    double invited = sharesGranted("invite");
+    double invited = invitesAccepted();
 
     seedShare(
         nodeId, "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", ACL.SharePermission.READ_ONLY, COOKIE);
 
-    Assertions.assertThat(sharesGranted("share")).isEqualTo(granted + 1);
-    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
+    Assertions.assertThat(invitesAccepted()).isEqualTo(invited);
   }
 
   @Test
-  void givenACollaborationLinkOnlyTheInviteeShouldCountAsAnInviteGrant() {
+  void givenCollaborationLinkClicksOnlyThoseThatCreateOrChangeAShareShouldBeCounted() {
     String nodeId = seedFolder("invitedFolder", LOCAL_ROOT, COOKIE);
-    String url = createCollaborationLinkUrl(nodeId);
-    String invitationId = url.substring(url.length() - 8);
-    double invited = sharesGranted("invite");
+    String readOnly = createCollaborationLinkId(nodeId, "READ_ONLY");
+    String readAndWrite = createCollaborationLinkId(nodeId, "READ_AND_WRITE");
+    double invited = invitesAccepted();
 
-    Response ownerClick =
-        RestAssured.given()
-            .redirects()
-            .follow(false)
-            .header("Cookie", COOKIE)
-            .get("/invite/" + invitationId);
-    Assertions.assertThat(ownerClick.getStatusCode()).isEqualTo(307);
-    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited);
+    Assertions.assertThat(click(readOnly, COOKIE).getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(invitesAccepted()).as("owner click").isEqualTo(invited);
 
-    Response inviteeClick =
-        RestAssured.given()
-            .redirects()
-            .follow(false)
-            .header("Cookie", "ZM_AUTH_TOKEN=fake-token-b")
-            .get("/invite/" + invitationId);
-    Assertions.assertThat(inviteeClick.getStatusCode()).isEqualTo(307);
-    Assertions.assertThat(sharesGranted("invite")).isEqualTo(invited + 1);
+    Assertions.assertThat(click(readOnly, INVITEE_COOKIE).getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(invitesAccepted()).as("first invitee click").isEqualTo(invited + 1);
+
+    Assertions.assertThat(click(readOnly, INVITEE_COOKIE).getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(invitesAccepted()).as("identical second click").isEqualTo(invited + 1);
+
+    Assertions.assertThat(click(readAndWrite, INVITEE_COOKIE).getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(invitesAccepted()).as("permission change").isEqualTo(invited + 2);
+
+    Assertions.assertThat(click(readAndWrite, INVITEE_COOKIE).getStatusCode()).isEqualTo(307);
+    Assertions.assertThat(invitesAccepted()).as("repeated permission").isEqualTo(invited + 2);
   }
 
   @Test
@@ -304,14 +308,23 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(downloads("user", "single")).isEqualTo(single);
   }
 
-  private static String createCollaborationLinkUrl(String nodeId) {
+  private static String createCollaborationLinkId(String nodeId, String permission) {
     String mutation =
         GraphqlCommandBuilder.aMutationBuilder("createCollaborationLink")
             .withString("node_id", nodeId)
-            .withEnumLiteral("permission", "READ_ONLY")
+            .withEnumLiteral("permission", permission)
             .withWantedResultFormat("{ url }")
             .build();
-    return graphql(mutation, COOKIE).jsonPath().getString("data.createCollaborationLink.url");
+    String url = graphql(mutation, COOKIE).jsonPath().getString("data.createCollaborationLink.url");
+    return url.substring(url.length() - 8);
+  }
+
+  private static Response click(String invitationId, String cookie) {
+    return RestAssured.given()
+        .redirects()
+        .follow(false)
+        .header("Cookie", cookie)
+        .get("/invite/" + invitationId);
   }
 
   private static double uploads(String kind, String source) {
@@ -331,8 +344,8 @@ class MetricsApiIT extends AbstractFilesIT {
         "carbonio_files_downloads_total", "source=\"" + source + "\"", "scope=\"" + scope + "\"");
   }
 
-  private static double sharesGranted(String origin) {
-    return seriesValue("carbonio_files_shares_granted_total", "origin=\"" + origin + "\"");
+  private static double invitesAccepted() {
+    return seriesValue("carbonio_files_invites_accepted_total");
   }
 
   private static double seriesValue(String metric, String... labels) {

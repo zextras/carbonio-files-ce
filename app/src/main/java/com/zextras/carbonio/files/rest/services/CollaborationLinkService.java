@@ -11,8 +11,6 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.CollaborationLinkR
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository;
 import com.zextras.carbonio.files.graphql.support.ShareCascadeHelper;
-import com.zextras.carbonio.files.metrics.FilesMetrics;
-import com.zextras.carbonio.files.metrics.FilesMetrics.ShareOrigin;
 import com.zextras.carbonio.files.utilities.NodeRules;
 import io.vavr.control.Try;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,24 +41,27 @@ public class CollaborationLinkService {
   private final NodeRepository nodeRepository;
   private final ShareRepository shareRepository;
   private final ShareCascadeHelper shareCascadeHelper;
-  private final FilesMetrics filesMetrics;
 
   @Inject
   public CollaborationLinkService(
       CollaborationLinkRepository collaborationLinkRepository,
       NodeRepository nodeRepository,
       ShareRepository shareRepository,
-      ShareCascadeHelper shareCascadeHelper,
-      FilesMetrics filesMetrics) {
-    this.filesMetrics = filesMetrics;
+      ShareCascadeHelper shareCascadeHelper) {
     this.collaborationLinkRepository = collaborationLinkRepository;
     this.nodeRepository = nodeRepository;
     this.shareRepository = shareRepository;
     this.shareCascadeHelper = shareCascadeHelper;
   }
 
+  /**
+   * @param node the shared node
+   * @param shareGranted true when the click created a direct share or changed an existing one
+   */
+  public record InvitationResult(Node node, boolean shareGranted) {}
+
   @Transactional
-  public Try<Node> createShareByInvitationId(String invitationId, String requesterId) {
+  public Try<InvitationResult> createShareByInvitationId(String invitationId, String requesterId) {
     return collaborationLinkRepository
         .getLinkByInvitationId(invitationId)
         .map(
@@ -70,7 +71,7 @@ public class CollaborationLinkService {
                     .map(
                         node -> {
                           if (NodeRules.isRoot(node)) {
-                            return Try.<Node>failure(
+                            return Try.<InvitationResult>failure(
                                 new NoSuchElementException(
                                     MessageFormat.format(
                                         "Node {0} cannot be shared", node.getId())));
@@ -82,11 +83,17 @@ public class CollaborationLinkService {
                             Optional<Share> optShare =
                                 shareRepository.getShare(
                                     collaborationLink.getNodeId(), requesterId);
+                            ACL linkPermissions = ACL.decode(collaborationLink.getPermissions());
+                            boolean shareChanged =
+                                optShare
+                                    .map(
+                                        share ->
+                                            !share.isDirect()
+                                                || !share.getPermissions().equals(linkPermissions))
+                                    .orElse(true);
 
                             if (optShare.isPresent()) {
-                              optShare
-                                  .get()
-                                  .setPermissions(ACL.decode(collaborationLink.getPermissions()));
+                              optShare.get().setPermissions(linkPermissions);
                               optShare.get().setDirect(true);
                               optShare.get().setCreatedViaLink(true);
                               shareRepository.updateShare(optShare.get());
@@ -103,7 +110,7 @@ public class CollaborationLinkService {
                               } catch (RuntimeException e) {
                                 // A concurrent click created the share and cascades it.
                                 if (ShareRepository.isUniqueViolation(e)) {
-                                  return Try.success(node);
+                                  return Try.success(new InvitationResult(node, false));
                                 }
                                 throw e;
                               }
@@ -116,9 +123,9 @@ public class CollaborationLinkService {
                                 requesterId,
                                 ACL.decode(collaborationLink.getPermissions()),
                                 Optional.empty());
-                            filesMetrics.recordShareGranted(ShareOrigin.INVITE);
+                            return Try.success(new InvitationResult(node, shareChanged));
                           }
-                          return Try.success(node);
+                          return Try.success(new InvitationResult(node, false));
                         })
                     .orElse(
                         Try.failure(

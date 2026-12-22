@@ -42,10 +42,21 @@ final class TransferStreaming {
   /** 64 KiB per demand — one chunk is read from the source and written per backpressure cycle. */
   private static final int CHUNK_SIZE = 64 * 1024;
 
+  private static final Runnable NO_OP = () -> {};
+
   private TransferStreaming() {}
 
-  static Uni<Void> streamBlob(BlobResponse blob, HttpServerResponse resp, ExecutorService pool) {
-    return streamBlob(blob, resp, pool, Map.of());
+  static Uni<Void> streamBlob(
+      BlobResponse blob, HttpServerResponse resp, ExecutorService pool, Runnable onStreamOpened) {
+    return streamBlob(blob, resp, pool, Map.of(), onStreamOpened);
+  }
+
+  static Uni<Void> streamBlob(
+      BlobResponse blob,
+      HttpServerResponse resp,
+      ExecutorService pool,
+      Map<String, String> extraHeaders) {
+    return streamBlob(blob, resp, pool, extraHeaders, NO_OP);
   }
 
   /**
@@ -58,13 +69,15 @@ final class TransferStreaming {
    * thread before the first write, so they land before {@code headWritten()}. The blob stream is
    * opened on the pool thread, after a check that the client is still connected, and before the
    * response head: an open failure fails the {@link Uni} so {@code BlobExceptionMapper} sets the
-   * status.
+   * status. {@code onStreamOpened} runs on the pool thread right after the blob stream has been
+   * opened, so it is not invoked for a rejected task, a gone client or an open failure.
    */
   static Uni<Void> streamBlob(
       BlobResponse blob,
       HttpServerResponse resp,
       ExecutorService pool,
-      Map<String, String> extraHeaders) {
+      Map<String, String> extraHeaders,
+      Runnable onStreamOpened) {
     return Uni.createFrom()
         .<Void>emitter(
             emitter -> {
@@ -79,6 +92,7 @@ final class TransferStreaming {
                           return;
                         }
                         stream = blob.openBlobStream();
+                        onStreamOpened.run();
                         extraHeaders.forEach(resp::putHeader);
                         resp.putHeader(HttpHeaders.CONTENT_TYPE, blob.getMimeType());
                         resp.putHeader(
@@ -127,10 +141,16 @@ final class TransferStreaming {
    * so the response is chunked). Folder entries are written as empty directory markers; file
    * entries pull their blob bytes lazily from storages via {@link
    * BlobService#openZipEntryStream(ZipItem)} — no blob is buffered in memory — and each entry
-   * stream is closed as soon as it is drained.
+   * stream is closed as soon as it is drained. {@code onFirstEntryOpened} runs once, on the pool
+   * thread, when the first entry has been opened: it is not invoked for an empty plan, a rejected
+   * task or a failure before the first entry.
    */
   static Uni<Void> streamZip(
-      ZipDownload zip, BlobService blobService, HttpServerResponse resp, ExecutorService pool) {
+      ZipDownload zip,
+      BlobService blobService,
+      HttpServerResponse resp,
+      ExecutorService pool,
+      Runnable onFirstEntryOpened) {
     return Uni.createFrom()
         .<Void>emitter(
             emitter -> {
@@ -146,7 +166,7 @@ final class TransferStreaming {
                         // unless the response is explicitly chunked, so enable it BEFORE the first
                         // write (the ZipOutputStream's first putNextEntry).
                         resp.setChunked(true);
-                        writeZip(zip, blobService, resp);
+                        writeZip(zip, blobService, resp, onFirstEntryOpened);
                         emitter.complete(null);
                       } catch (Throwable failure) {
                         handleTransferFailure(resp, emitter, failure);
@@ -165,22 +185,35 @@ final class TransferStreaming {
    * container's {@code OutputStream}. The response is ended explicitly after the archive is
    * finished.
    */
-  private static void writeZip(ZipDownload zip, BlobService blobService, HttpServerResponse resp)
+  private static void writeZip(
+      ZipDownload zip,
+      BlobService blobService,
+      HttpServerResponse resp,
+      Runnable onFirstEntryOpened)
       throws IOException {
     // Coalesce the deflater's tiny (<=512 B) writes into 64 KiB flushes before they reach the
     // blocking cross-thread Vert.x write, restoring the decoupling the legacy 256 KiB pipe gave.
     OutputStream sink =
         new BufferedOutputStream(new BackpressuredResponseOutputStream(resp), 64 * 1024);
     try (ZipOutputStream zos = new ZipOutputStream(sink)) {
+      boolean firstEntryOpened = false;
       for (ZipItem item : zip.getItems()) {
         if (item.isFolder()) {
           zos.putNextEntry(new ZipEntry(item.getPath() + "/"));
+          if (!firstEntryOpened) {
+            firstEntryOpened = true;
+            onFirstEntryOpened.run();
+          }
           zos.closeEntry();
         } else {
           ZipEntry entry = new ZipEntry(item.getPath());
           entry.setSize(item.getSize());
           zos.putNextEntry(entry);
           try (InputStream in = blobService.openZipEntryStream(item)) {
+            if (!firstEntryOpened) {
+              firstEntryOpened = true;
+              onFirstEntryOpened.run();
+            }
             in.transferTo(zos);
           } catch (Exception e) {
             throw new IOException(

@@ -104,30 +104,36 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
     return (int) count("nodeId", node.getId());
   }
 
-  // Native: JPQL cannot group by a boolean predicate.
-  private static final String COUNT_BY_STATE_AND_PROTECTION_SQL =
+  private static final String COUNT_BY_STATE_AND_PROTECTION_JPQL =
       """
-      SELECT (expire_at IS NOT NULL AND expire_at <= :now) AS expired,
-             (access_code IS NOT NULL) AS protected,
-             count(*)
-      FROM link
-      GROUP BY 1, 2
-      """;
+      select
+        sum(case when (l.expiresAt is null or l.expiresAt > :now) and l.accessCode is null
+            then 1 else 0 end),
+        sum(case when (l.expiresAt is null or l.expiresAt > :now) and l.accessCode is not null
+            then 1 else 0 end),
+        sum(case when l.expiresAt <= :now and l.accessCode is null then 1 else 0 end),
+        sum(case when l.expiresAt <= :now and l.accessCode is not null then 1 else 0 end)
+      from Link l, Node n
+      where n.mId = l.nodeId and\s
+      """
+          + NodeRepositoryImpl.NOT_TRASHED_PREDICATE;
 
   @Override
-  @SuppressWarnings("unchecked")
   public List<LinkCount> countByStateAndProtection(long nowMillis) {
-    return ((List<Object[]>)
-            getEntityManager()
-                .createNativeQuery(COUNT_BY_STATE_AND_PROTECTION_SQL, Object[].class)
-                .setParameter("now", nowMillis)
-                .setHint("jakarta.persistence.query.timeout", 10_000)
-                .getResultList())
-        .stream()
-            .map(
-                row ->
-                    new LinkCount(
-                        (Boolean) row[0], (Boolean) row[1], ((Number) row[2]).longValue()))
-            .toList();
+    Object[] row =
+        NodeRepositoryImpl.bindNotTrashedParameters(
+                getEntityManager().createQuery(COUNT_BY_STATE_AND_PROTECTION_JPQL, Object[].class))
+            .setParameter("now", nowMillis)
+            .setHint("jakarta.persistence.query.timeout", 10_000)
+            .getSingleResult();
+    return List.of(
+        new LinkCount(false, false, total(row[0])),
+        new LinkCount(false, true, total(row[1])),
+        new LinkCount(true, false, total(row[2])),
+        new LinkCount(true, true, total(row[3])));
+  }
+
+  private static long total(Object sum) {
+    return sum == null ? 0L : ((Number) sum).longValue();
   }
 }

@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 class FilesUsageGaugesTest {
 
   @Inject EntityManager entityManager;
-  @Inject FilesMetrics filesMetrics;
+  @Inject FilesUsageGauges usageGauges;
 
   private final List<String> seededNodes = new ArrayList<>();
 
@@ -50,7 +50,7 @@ class FilesUsageGaugesTest {
   @Test
   void givenKnownNodesTheUsageSupplierShouldReportTheirAmounts() {
     Map<String, Supplier<?>> suppliers = new HashMap<>();
-    filesMetrics.define(capturing(suppliers));
+    usageGauges.define(capturing(suppliers));
     Assertions.assertThat(suppliers).containsKey("carbonio.usage.files.nodes");
     Map<String, Long> nodesBefore = nodes(suppliers);
 
@@ -66,7 +66,7 @@ class FilesUsageGaugesTest {
   @Test
   void givenFilesVersionsSharesAndLinksTheUsageSuppliersShouldReportOnlyWhatIsStoredAndVisible() {
     Map<String, Supplier<?>> suppliers = new HashMap<>();
-    filesMetrics.define(capturing(suppliers));
+    usageGauges.define(capturing(suppliers));
     long bytesBefore = number(suppliers, "carbonio.usage.files.bytes");
     long ownersBefore = number(suppliers, "carbonio.usage.files.owners");
     long activeBefore = number(suppliers, "carbonio.usage.files.active.users.last30d");
@@ -87,15 +87,17 @@ class FilesUsageGaugesTest {
         .run(
             () -> {
               String visible = node(visibleOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", false);
-              node(trashedTopOwner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
+              String trashedTop =
+                  node(trashedTopOwner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
               String trashedFolder =
                   node(trashedChildOwner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
-              node(
-                  trashedChildOwner,
-                  NodeType.TEXT,
-                  trashedFolder,
-                  "TRASH_ROOT," + trashedFolder,
-                  false);
+              String trashedChild =
+                  node(
+                      trashedChildOwner,
+                      NodeType.TEXT,
+                      trashedFolder,
+                      "TRASH_ROOT," + trashedFolder,
+                      false);
               node(hiddenOwner, NodeType.TEXT, "LOCAL_ROOT", "LOCAL_ROOT", true);
               node(folderOnlyOwner, NodeType.FOLDER, "LOCAL_ROOT", "LOCAL_ROOT", false);
               entityManager.persist(version(visible, recentEditor, now, 1, 100));
@@ -133,6 +135,11 @@ class FilesUsageGaugesTest {
               entityManager.persist(link(visible, null, null));
               entityManager.persist(link(visible, now + 3_600_000, "code"));
               entityManager.persist(link(visible, now - 3_600_000, null));
+              entityManager.persist(link(trashedTop, null, null));
+              entityManager.persist(link(trashedTop, now - 3_600_000, "code"));
+              entityManager.persist(link(trashedFolder, now + 3_600_000, "code"));
+              entityManager.persist(link(trashedChild, null, null));
+              entityManager.persist(link(trashedChild, now - 3_600_000, null));
             });
 
     Assertions.assertThat(number(suppliers, "carbonio.usage.files.bytes"))

@@ -15,14 +15,7 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.LinkRepository.Lin
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository.ShareCount;
-import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadScope;
-import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadSource;
-import com.zextras.carbonio.files.metrics.FilesMetrics.ShareOrigin;
-import com.zextras.carbonio.files.metrics.FilesMetrics.UploadKind;
-import com.zextras.carbonio.files.metrics.FilesMetrics.UploadSource;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageGauges;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +24,14 @@ import java.util.function.Supplier;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-class FilesMetricsTest {
+class FilesUsageGaugesUnitTest {
 
-  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final NodeRepository nodeRepository = mock(NodeRepository.class);
   private final FileVersionRepository fileVersionRepository = mock(FileVersionRepository.class);
   private final ShareRepository shareRepository = mock(ShareRepository.class);
   private final LinkRepository linkRepository = mock(LinkRepository.class);
-  private final FilesMetrics metrics =
-      new FilesMetrics(
-          registry,
+  private final FilesUsageGauges metrics =
+      new FilesUsageGauges(
           nodeRepository,
           fileVersionRepository,
           shareRepository,
@@ -55,90 +46,6 @@ class FilesMetricsTest {
               }
             }
           });
-
-  private Counter counter(String name, String... tags) {
-    return registry.get(name).tags(tags).counter();
-  }
-
-  @Test
-  void givenAFreshRegistryCreationShouldRegisterEveryCounterSeriesAtZero() {
-    for (String kind : List.of("new", "version", "overwrite")) {
-      for (String source : List.of("user", "internal")) {
-        Assertions.assertThat(counter("carbonio.files.uploads", "kind", kind, "source", source))
-            .extracting(Counter::count)
-            .isEqualTo(0.0);
-        Assertions.assertThat(counter("carbonio.files.uploaded", "kind", kind, "source", source))
-            .extracting(Counter::count)
-            .isEqualTo(0.0);
-      }
-    }
-    for (String source : List.of("user", "public_link", "internal")) {
-      for (String scope : List.of("single", "zip")) {
-        Assertions.assertThat(counter("carbonio.files.downloads", "source", source, "scope", scope))
-            .extracting(Counter::count)
-            .isEqualTo(0.0);
-      }
-    }
-    for (String origin : List.of("share", "invite")) {
-      Assertions.assertThat(counter("carbonio.files.shares.granted", "origin", origin))
-          .extracting(Counter::count)
-          .isEqualTo(0.0);
-    }
-    Assertions.assertThat(registry.getMeters()).hasSize(12 + 6 + 2);
-  }
-
-  @Test
-  void givenAnUploadRecordUploadShouldIncrementOnlyThatSeriesAndAddTheBytes() {
-    metrics.recordUpload(UploadKind.NEW, UploadSource.USER, 10);
-    metrics.recordUpload(UploadKind.NEW, UploadSource.USER, 5);
-    metrics.recordUpload(UploadKind.OVERWRITE, UploadSource.INTERNAL, 7);
-
-    Assertions.assertThat(
-            counter("carbonio.files.uploads", "kind", "new", "source", "user").count())
-        .isEqualTo(2);
-    Assertions.assertThat(
-            counter("carbonio.files.uploaded", "kind", "new", "source", "user").count())
-        .isEqualTo(15);
-    Assertions.assertThat(
-            counter("carbonio.files.uploads", "kind", "overwrite", "source", "internal").count())
-        .isEqualTo(1);
-    Assertions.assertThat(
-            counter("carbonio.files.uploaded", "kind", "overwrite", "source", "internal").count())
-        .isEqualTo(7);
-    Assertions.assertThat(
-            counter("carbonio.files.uploads", "kind", "version", "source", "user").count())
-        .isZero();
-    Assertions.assertThat(
-            registry
-                .get("carbonio.files.uploaded")
-                .tags("kind", "new", "source", "user")
-                .counter()
-                .getId()
-                .getBaseUnit())
-        .isEqualTo("bytes");
-  }
-
-  @Test
-  void givenADownloadRecordDownloadShouldIncrementOnlyThatSeries() {
-    metrics.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.ZIP);
-
-    Assertions.assertThat(
-            counter("carbonio.files.downloads", "source", "public_link", "scope", "zip").count())
-        .isEqualTo(1);
-    Assertions.assertThat(
-            counter("carbonio.files.downloads", "source", "user", "scope", "zip").count())
-        .isZero();
-  }
-
-  @Test
-  void givenAGrantedShareRecordShareGrantedShouldIncrementOnlyThatOrigin() {
-    metrics.recordShareGranted(ShareOrigin.INVITE);
-
-    Assertions.assertThat(counter("carbonio.files.shares.granted", "origin", "invite").count())
-        .isEqualTo(1);
-    Assertions.assertThat(counter("carbonio.files.shares.granted", "origin", "share").count())
-        .isZero();
-  }
 
   @Test
   void givenNoSharesTheSharesGaugeShouldPublishEveryCombinationAtZero() {
