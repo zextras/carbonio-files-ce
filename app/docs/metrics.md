@@ -49,6 +49,17 @@ after 10 minutes without progress (a backend waiting on a lock does not count as
 | `carbonio_files_downloads_total` | `source`, `scope` | The content stream has been opened in the storage (`single`) or the first entry of the archive has been opened (`zip`). `source`/`scope`: `user`/`single`, `user`/`zip`, `public_link`/`single`, `public_link`/`zip`, `internal`/`single`. `/check` endpoints, redirects, denied requests, an empty archive, a storage failure before the stream opens and a transfer pool rejection are not counted. A transfer interrupted after the stream opened is counted |
 | `carbonio_files_invites_accepted_total` | | After the commit, a click on a collaboration link (`/invite/{id}`) created a direct share or changed an existing one (no share before, inherited share made direct, or different permissions). Repeated clicks that change nothing and clicks of the node owner are not counted. Two concurrent clicks that both change the share may both be counted. `createShare` is not counted here: see `carbonio_graphql_operations_seconds_count{field="createShare"}` |
 
+## Unexpected exceptions
+
+| Metric | Labels | Counted when |
+| ------ | ------ | ------------ |
+| `carbonio_unexpected_exceptions_total` | `api`, `call`, `exception` | A failure nobody handled is turned into a server error. A series appears at its first occurrence (it is not created at startup) |
+
+- `api=rest`: the generic 500 of the REST exception mapper. `call` is `<METHOD> <route template>`, the same template as the `uri` label of `http_server_requests_seconds_*` (for example `POST /upload-to`). `exception` is the simple class name of the exception that reached the mapper, after the mapper's one-level unwrap. Not counted: the 4xx and 503 answers, `ZipGenerationException` (explicit 500 with a message), the Advanced 424 and 422 mappers, failures after the response head was written.
+- `api=graphql`: a resolver failure that is not a business or security error (`FilesGraphQLException`, unauthorized, forbidden, authentication). `call` is the root field name, never the alias. `exception` is the simple class name after unwrapping completion and invocation wrappers. It is counted once per root field of a request, so a failed batch of N keys counts once, and it is independent of the cap on the stack traces logged. A failure outside field execution that ends the request with an empty 500 is counted with `call=UNKNOWN`.
+- An unknown route or field is `UNKNOWN`; the method is bounded to GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, otherwise `UNKNOWN`. An anonymous class is reported with its fully qualified name. The message and the stack are never exported: the stack is in the service log of the failure.
+- Files counts at its own decision points; the extension key `quarkus.carbonio-graphql.metrics.unexpected-exceptions.enabled` must stay off, otherwise GraphQL failures are counted twice.
+
 ## Operational meters
 
 Meters about what Files depends on. Like the counters above, they are in memory, per instance, and every

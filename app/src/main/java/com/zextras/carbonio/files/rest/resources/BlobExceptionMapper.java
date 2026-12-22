@@ -13,6 +13,11 @@ import com.zextras.carbonio.files.exceptions.NodeNotFoundException;
 import com.zextras.carbonio.files.exceptions.OverwriteInProgressException;
 import com.zextras.carbonio.files.exceptions.RequestEntityTooLargeException;
 import com.zextras.carbonio.files.exceptions.ZipGenerationException;
+import com.zextras.carbonio.quarkus.extensions.metrics.core.UnexpectedExceptions;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.http.impl.HttpServerRequestInternal;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
@@ -22,8 +27,11 @@ import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.RejectedExecutionException;
+import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
+import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +53,16 @@ public class BlobExceptionMapper implements ExceptionMapper<Throwable> {
 
   private static final String TEXT_PLAIN = MediaType.TEXT_PLAIN;
 
+  private static final String URL_PATH_TEMPLATE = "UrlPathTemplate";
+
+  private static final String UNKNOWN = "UNKNOWN";
+
+  private static final Set<String> METHODS =
+      Set.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+
   @Context UriInfo uriInfo;
+
+  @Inject MeterRegistry registry;
 
   @Override
   public Response toResponse(Throwable exception) {
@@ -107,6 +124,7 @@ public class BlobExceptionMapper implements ExceptionMapper<Throwable> {
     } else {
       status = Response.Status.INTERNAL_SERVER_ERROR;
       payload = statusLine(status);
+      countUnexpected(cause);
     }
 
     logger.error("Failed to execute the blob request. {}", payload, cause);
@@ -130,6 +148,36 @@ public class BlobExceptionMapper implements ExceptionMapper<Throwable> {
       return Optional.of(Response.status(423).entity("423 Locked").type(TEXT_PLAIN).build());
     }
     return Optional.empty();
+  }
+
+  private void countUnexpected(Throwable cause) {
+    try {
+      UnexpectedExceptions.record(registry, "rest", call(), cause);
+    } catch (RuntimeException e) {
+      logger.warn("Unable to count an unexpected exception", e);
+    }
+  }
+
+  HttpServerRequest currentRequest() {
+    ResteasyReactiveRequestContext context = CurrentRequestManager.get();
+    return context == null ? null : context.unwrap(HttpServerRequest.class);
+  }
+
+  private String call() {
+    if (!(currentRequest() instanceof HttpServerRequestInternal internal)) {
+      return UNKNOWN;
+    }
+    HttpServerRequest request = internal;
+    String method = request.method().name();
+    Object template = internal.context().getLocal(URL_PATH_TEMPLATE);
+    if (!METHODS.contains(method) || !(template instanceof String path) || path.isBlank()) {
+      return UNKNOWN;
+    }
+    String normalized = path.startsWith("/") ? path : "/" + path;
+    if (normalized.length() > 1 && normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    return method + " " + normalized;
   }
 
   private static String statusLine(Response.Status status) {

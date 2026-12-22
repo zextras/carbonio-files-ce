@@ -4,10 +4,15 @@
 
 package com.zextras.carbonio.files.graphql.errors;
 
+import com.zextras.carbonio.quarkus.extensions.metrics.core.UnexpectedExceptions;
 import graphql.GraphQL;
+import graphql.execution.ExecutionStepInfo;
 import graphql.execution.DataFetcherExceptionHandler;
 import graphql.execution.DataFetcherExceptionHandlerParameters;
 import graphql.execution.DataFetcherExceptionHandlerResult;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.InstanceHandle;
 import io.quarkus.security.AuthenticationCompletionException;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
@@ -24,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,7 +46,13 @@ public class ErrorLoggingEventingService implements EventingService {
 
   @Override
   public GraphQL.Builder beforeGraphQLBuild(GraphQL.Builder builder) {
-    return builder.defaultDataFetcherExceptionHandler(new LoggingExceptionHandler());
+    return builder.defaultDataFetcherExceptionHandler(
+        new LoggingExceptionHandler(ErrorLoggingEventingService::meterRegistry));
+  }
+
+  private static MeterRegistry meterRegistry() {
+    InstanceHandle<MeterRegistry> handle = Arc.container().instance(MeterRegistry.class);
+    return handle.isAvailable() ? handle.get() : null;
   }
 
   static boolean isExpected(Throwable throwable) {
@@ -87,19 +99,24 @@ public class ErrorLoggingEventingService implements EventingService {
     private static final int MAX_LOGGED_SIGNATURES = 5;
 
     private final Logger logger;
+    private final Supplier<MeterRegistry> registry;
     private final Set<String> signatures = new HashSet<>();
+    private final Set<String> countedRootFields = new HashSet<>();
     private boolean capped;
 
-    RequestErrorLog(Logger logger) {
+    RequestErrorLog(Logger logger, Supplier<MeterRegistry> registry) {
       this.logger = logger;
+      this.registry = registry;
     }
 
-    synchronized void record(String operationName, String path, Throwable throwable) {
+    synchronized void record(
+        String operationName, String path, Throwable throwable, ExecutionStepInfo step) {
       if (isExpected(throwable)) {
         logger.debug(
             "GraphQL operation '{}' failed at '{}': {}", operationName, path, throwable.toString());
         return;
       }
+      countUnexpected(throwable, step);
       // A failed batch fails every key with the same root cause, possibly re-wrapped per key.
       if (capped || !signatures.add(signature(throwable))) {
         return;
@@ -113,11 +130,44 @@ public class ErrorLoggingEventingService implements EventingService {
       logger.error(
           "Unexpected error in GraphQL operation '{}' at '{}'", operationName, path, throwable);
     }
+
+    private void countUnexpected(Throwable throwable, ExecutionStepInfo step) {
+      ExecutionStepInfo root = rootFieldStep(step);
+      String resultKey = root == null || !root.hasParent() ? "" : root.getResultKey();
+      if (!countedRootFields.add(resultKey)) {
+        return;
+      }
+      String call =
+          root == null || !root.hasParent() || root.getFieldDefinition() == null
+              ? null
+              : root.getFieldDefinition().getName();
+      try {
+        MeterRegistry meterRegistry = registry.get();
+        if (meterRegistry != null) {
+          UnexpectedExceptions.record(meterRegistry, "graphql", call, unwrap(throwable));
+        }
+      } catch (RuntimeException e) {
+        logger.warn("Unable to count an unexpected exception", e);
+      }
+    }
+  }
+
+  private static ExecutionStepInfo rootFieldStep(ExecutionStepInfo step) {
+    ExecutionStepInfo current = step;
+    while (current != null && current.hasParent() && current.getParent().hasParent()) {
+      current = current.getParent();
+    }
+    return current;
   }
 
   private static final class LoggingExceptionHandler implements DataFetcherExceptionHandler {
 
     private final DataFetcherExceptionHandler delegate = new ExceptionHandler();
+    private final Supplier<MeterRegistry> registry;
+
+    LoggingExceptionHandler(Supplier<MeterRegistry> registry) {
+      this.registry = registry;
+    }
 
     @Override
     public CompletableFuture<DataFetcherExceptionHandlerResult> handleException(
@@ -127,13 +177,14 @@ public class ErrorLoggingEventingService implements EventingService {
             parameters
                 .getDataFetchingEnvironment()
                 .getGraphQlContext()
-                .computeIfAbsent(LOGGED_ERRORS_KEY, key -> new RequestErrorLog(logger));
+                .computeIfAbsent(LOGGED_ERRORS_KEY, key -> new RequestErrorLog(logger, registry));
         String operationName =
             parameters.getDataFetchingEnvironment().getOperationDefinition().getName();
         requestLog.record(
             operationName == null ? "anonymous" : operationName,
             parameters.getPath().toString(),
-            parameters.getException());
+            parameters.getException(),
+            parameters.getDataFetchingEnvironment().getExecutionStepInfo());
       } catch (RuntimeException e) {
         logger.warn("Unable to log a GraphQL data fetch error", e);
       }
