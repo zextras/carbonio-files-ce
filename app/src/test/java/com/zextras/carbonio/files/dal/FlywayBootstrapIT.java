@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class FlywayBootstrapIT extends AbstractFilesIT {
 
   @Test
-  void flywayShouldMigrateSchemaUpToV15() throws Exception {
+  void flywayShouldMigrateSchemaUpToV17() throws Exception {
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
             connection.prepareStatement(
@@ -36,12 +36,12 @@ class FlywayBootstrapIT extends AbstractFilesIT {
                     + " ORDER BY installed_rank DESC LIMIT 1");
         ResultSet resultSet = statement.executeQuery()) {
       assertThat(resultSet.next()).as("at least one successful migration recorded").isTrue();
-      assertThat(resultSet.getString(1)).isEqualTo("15");
+      assertThat(resultSet.getString(1)).isEqualTo("17");
     }
   }
 
   @Test
-  void usageGaugeIndexesShouldExistAndBeValidAndV15ShouldBeRecordedSuccessful() throws Exception {
+  void usageGaugeIndexesShouldBeValidAndMigrations15To17RecordedSuccessful() throws Exception {
     List<String> valid = new ArrayList<>();
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
@@ -57,15 +57,18 @@ class FlywayBootstrapIT extends AbstractFilesIT {
     assertThat(valid)
         .containsExactlyInAnyOrder(
             "revision_timestamp", "node_active_file_owner_id", "node_trashed_node_id");
+    List<String> recorded = new ArrayList<>();
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
             connection.prepareStatement(
-                "SELECT success FROM flyway_schema_history WHERE version = '15'");
+                "SELECT version || ':' || success FROM flyway_schema_history"
+                    + " WHERE version IN ('15', '16', '17') ORDER BY installed_rank");
         ResultSet resultSet = statement.executeQuery()) {
-      assertThat(resultSet.next()).as("V15 recorded").isTrue();
-      assertThat(resultSet.getBoolean(1)).isTrue();
-      assertThat(resultSet.next()).isFalse();
+      while (resultSet.next()) {
+        recorded.add(resultSet.getString(1));
+      }
     }
+    assertThat(recorded).containsExactly("15:true", "16:true", "17:true");
   }
 
   @Test
