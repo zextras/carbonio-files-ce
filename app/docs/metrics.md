@@ -23,20 +23,22 @@ sample lines only, body ending with `# EOF`). Series names are the same in both.
 
 ### Database cost
 
-Migration `V15__usage_gauge_indexes.sql` adds three indexes that keep the usage queries cheap on
+Migrations V15 to V17 add three indexes that keep the usage queries cheap on
 large installs (10M nodes: owners 9 s to 0.1 s, writers 1.7 s to 0.1 s, links 0.6 s to 0.1 s warm):
 
 - `revision_timestamp`, for the writers query;
 - `node_active_file_owner_id`, a partial index over visible files, for the owners query;
 - `node_trashed_node_id`, a partial index over trashed nodes, for the links query.
 
-All usage queries share a 120 s timeout. The indexes are created with `CREATE INDEX CONCURRENTLY`,
-so writes are not blocked, and Flyway runs with its PostgreSQL transactional lock off (otherwise the
-statement waits forever). On very large installs the build runs inside the service start, whose
-systemd `TimeoutStartSec` is 120 s (`package/carbonio-files.service`): to avoid that, create the
-indexes before upgrading with the three statements of the migration; it then does nothing. If
-PostgreSQL crashes during a build it leaves an `INVALID` index that `IF NOT EXISTS` skips: drop it
-and create it again.
+All usage queries share a 120 s timeout. The indexes are built one per migration (V15 to V17) with
+`CREATE INDEX CONCURRENTLY`, so writes are not blocked, and Flyway runs with its PostgreSQL
+transactional lock off (otherwise the statement waits forever). Files runs as a systemd
+`Type=notify` service with `TimeoutStartSec=120s` (`package/carbonio-files.service`); while the
+migrations run it keeps extending the start timeout as long as Flyway progresses or the migration
+backend is active in PostgreSQL, and gives up after 10 minutes without progress. Creating the
+indexes by hand with the statements of the migrations stays possible: the migrations then do
+nothing. If PostgreSQL crashes during a build it leaves an `INVALID` index that `IF NOT EXISTS`
+skips: drop it and create it again.
 
 ## Counters
 
