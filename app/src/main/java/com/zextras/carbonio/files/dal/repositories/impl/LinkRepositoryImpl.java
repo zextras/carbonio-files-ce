@@ -104,7 +104,7 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
     return (int) count("nodeId", node.getId());
   }
 
-  private static final String COUNT_BY_STATE_AND_PROTECTION_JPQL =
+  static final String COUNT_BY_STATE_AND_PROTECTION_JPQL =
       """
       select
         sum(case when (l.expiresAt is null or l.expiresAt > :now) and l.accessCode is null

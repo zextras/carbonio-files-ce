@@ -226,12 +226,15 @@ public class FileVersionRepositoryImpl
         .getSingleResult();
   }
 
+  static final String COUNT_EDITORS_SINCE_JPQL =
+      "select count(*) from (select distinct f.mLastEditorId as e from FileVersion f"
+          + " where f.mUpdatedAt > :since) x";
+
   @Override
   public long countEditorsSince(long sinceMillis) {
     return getEntityManager()
         .createQuery(
-            "select count(*) from (select distinct f.mLastEditorId as e from FileVersion f"
-                + " where f.mUpdatedAt > :since) x",
+            COUNT_EDITORS_SINCE_JPQL,
             Long.class)
         .setParameter("since", sinceMillis)
         .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)

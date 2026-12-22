@@ -1413,7 +1413,9 @@ public class NodeRepositoryImpl implements NodeRepository {
           + " (n.mAncestorIds <> :trashRoot and n.mAncestorIds not like :trashPrefix escape '!'))";
 
   static final String TRASHED_JPQL_PREDICATE =
-      "(n.mAncestorIds = '"
+      "(n.mParentId = '"
+          + RootId.TRASH_ROOT
+          + "' or n.mAncestorIds = '"
           + RootId.TRASH_ROOT
           + "' or n.mAncestorIds like '"
           + escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR)
@@ -1446,7 +1448,7 @@ public class NodeRepositoryImpl implements NodeRepository {
         + "' ESCAPE '!'))";
   }
 
-  private static final String COUNT_FILE_OWNERS_SQL =
+  static final String COUNT_FILE_OWNERS_SQL =
       "WITH RECURSIVE o(owner_id) AS ((SELECT owner_id FROM node WHERE "
           + activeFileSql("")
           + " AND owner_id IS NOT NULL ORDER BY owner_id LIMIT 1) UNION ALL"
