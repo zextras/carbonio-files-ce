@@ -13,78 +13,39 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.ShareRepository;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageGauges;
 import com.zextras.carbonio.quarkus.extensions.metrics.core.UsageMetrics;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-@Startup
 @ApplicationScoped
-public class FilesMetrics implements UsageMetrics {
+public class FilesUsageGauges implements UsageMetrics {
 
-  public static final String UPLOADS = "carbonio.files.uploads";
-  public static final String UPLOADED = "carbonio.files.uploaded";
-  public static final String DOWNLOADS = "carbonio.files.downloads";
-  public static final String SHARES_GRANTED = "carbonio.files.shares.granted";
-
-  public enum UploadKind {
-    NEW,
-    VERSION,
-    OVERWRITE
-  }
-
-  public enum UploadSource {
-    USER,
-    INTERNAL
-  }
-
-  public enum DownloadSource {
-    USER,
-    PUBLIC_LINK,
-    INTERNAL
-  }
-
-  public enum DownloadScope {
-    SINGLE,
-    ZIP
-  }
-
-  public enum ShareOrigin {
+  private enum ShareOrigin {
     SHARE,
     INVITE
   }
 
+  private enum LinkState {
+    ACTIVE,
+    EXPIRED
+  }
+
   private static final long ACTIVE_WINDOW_MILLIS = Duration.ofDays(30).toMillis();
-  private static final Map<Short, String> PERMISSIONS =
-      Map.of(
-          SharePermission.READ_ONLY.mValue, "read_only",
-          SharePermission.READ_AND_WRITE.mValue, "read_and_write",
-          SharePermission.READ_AND_SHARE.mValue, "read_and_share",
-          SharePermission.READ_WRITE_AND_SHARE.mValue, "read_write_and_share");
+  private static final Map<Short, SharePermission> PERMISSIONS = permissionsByRights();
 
   private final NodeRepository nodeRepository;
   private final FileVersionRepository fileVersionRepository;
   private final ShareRepository shareRepository;
   private final LinkRepository linkRepository;
   private final Transactions transactions;
-  private final Map<UploadKind, Map<UploadSource, Counter>> uploads =
-      new EnumMap<>(UploadKind.class);
-  private final Map<UploadKind, Map<UploadSource, Counter>> uploadedBytes =
-      new EnumMap<>(UploadKind.class);
-  private final Map<DownloadSource, Map<DownloadScope, Counter>> downloads =
-      new EnumMap<>(DownloadSource.class);
-  private final Map<ShareOrigin, Counter> sharesGranted = new EnumMap<>(ShareOrigin.class);
 
   @Inject
-  public FilesMetrics(
-      MeterRegistry meterRegistry,
+  public FilesUsageGauges(
       NodeRepository nodeRepository,
       FileVersionRepository fileVersionRepository,
       ShareRepository shareRepository,
@@ -95,49 +56,16 @@ public class FilesMetrics implements UsageMetrics {
     this.shareRepository = shareRepository;
     this.linkRepository = linkRepository;
     this.transactions = transactions;
-    for (UploadKind kind : UploadKind.values()) {
-      for (UploadSource source : UploadSource.values()) {
-        uploads
-            .computeIfAbsent(kind, k -> new EnumMap<>(UploadSource.class))
-            .put(
-                source,
-                meterRegistry.counter(UPLOADS, "kind", label(kind), "source", label(source)));
-        uploadedBytes
-            .computeIfAbsent(kind, k -> new EnumMap<>(UploadSource.class))
-            .put(
-                source,
-                Counter.builder(UPLOADED)
-                    .baseUnit("bytes")
-                    .tag("kind", label(kind))
-                    .tag("source", label(source))
-                    .register(meterRegistry));
+  }
+
+  private static Map<Short, SharePermission> permissionsByRights() {
+    Map<Short, SharePermission> byRights = new HashMap<>();
+    for (SharePermission permission : SharePermission.values()) {
+      if (permission != SharePermission.NONE) {
+        byRights.put(permission.encode(), permission);
       }
     }
-    for (DownloadSource source : DownloadSource.values()) {
-      for (DownloadScope scope : DownloadScope.values()) {
-        downloads
-            .computeIfAbsent(source, s -> new EnumMap<>(DownloadScope.class))
-            .put(
-                scope,
-                meterRegistry.counter(DOWNLOADS, "source", label(source), "scope", label(scope)));
-      }
-    }
-    for (ShareOrigin origin : ShareOrigin.values()) {
-      sharesGranted.put(origin, meterRegistry.counter(SHARES_GRANTED, "origin", label(origin)));
-    }
-  }
-
-  public void recordUpload(UploadKind kind, UploadSource source, long bytes) {
-    uploads.get(kind).get(source).increment();
-    uploadedBytes.get(kind).get(source).increment(Math.max(bytes, 0));
-  }
-
-  public void recordDownload(DownloadSource source, DownloadScope scope) {
-    downloads.get(source).get(scope).increment();
-  }
-
-  public void recordShareGranted(ShareOrigin origin) {
-    sharesGranted.get(origin).increment();
+    return Map.copyOf(byRights);
   }
 
   @Override
@@ -176,19 +104,16 @@ public class FilesMetrics implements UsageMetrics {
     List<ShareRepository.ShareCount> counts =
         transactions.inNewTransaction(shareRepository::countDirectByRightsAndOrigin);
     Map<List<String>, Long> byLabels = new LinkedHashMap<>();
-    for (String permission :
-        List.of("read_only", "read_and_write", "read_and_share", "read_write_and_share")) {
-      for (String origin : List.of("share", "invite")) {
-        byLabels.put(List.of(permission, origin), 0L);
+    for (SharePermission permission : PERMISSIONS.values()) {
+      for (ShareOrigin origin : ShareOrigin.values()) {
+        byLabels.put(List.of(label(permission), label(origin)), 0L);
       }
     }
     for (ShareRepository.ShareCount count : counts) {
-      String permission = PERMISSIONS.get(count.rights());
+      SharePermission permission = PERMISSIONS.get(count.rights());
       if (permission != null) {
-        byLabels.merge(
-            List.of(permission, count.createdViaLink() ? "invite" : "share"),
-            count.count(),
-            Long::sum);
+        ShareOrigin origin = count.createdViaLink() ? ShareOrigin.INVITE : ShareOrigin.SHARE;
+        byLabels.merge(List.of(label(permission), label(origin)), count.count(), Long::sum);
       }
     }
     return byLabels;
@@ -199,16 +124,15 @@ public class FilesMetrics implements UsageMetrics {
     List<LinkRepository.LinkCount> counts =
         transactions.inNewTransaction(() -> linkRepository.countByStateAndProtection(now));
     Map<List<String>, Long> byLabels = new LinkedHashMap<>();
-    for (String state : List.of("active", "expired")) {
-      for (String protectedLabel : List.of("false", "true")) {
-        byLabels.put(List.of(state, protectedLabel), 0L);
+    for (LinkState state : LinkState.values()) {
+      for (boolean protectedByCode : List.of(false, true)) {
+        byLabels.put(List.of(label(state), String.valueOf(protectedByCode)), 0L);
       }
     }
     for (LinkRepository.LinkCount count : counts) {
+      LinkState state = count.expired() ? LinkState.EXPIRED : LinkState.ACTIVE;
       byLabels.merge(
-          List.of(count.expired() ? "expired" : "active", String.valueOf(count.protectedByCode())),
-          count.count(),
-          Long::sum);
+          List.of(label(state), String.valueOf(count.protectedByCode())), count.count(), Long::sum);
     }
     return byLabels;
   }

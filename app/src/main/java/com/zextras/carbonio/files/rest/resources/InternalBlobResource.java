@@ -11,10 +11,10 @@ import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.TransferPool;
 import com.zextras.carbonio.files.dal.dao.UserId;
 import com.zextras.carbonio.files.dal.dao.UserMyself;
-import com.zextras.carbonio.files.metrics.FilesMetrics;
-import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadScope;
-import com.zextras.carbonio.files.metrics.FilesMetrics.DownloadSource;
-import com.zextras.carbonio.files.metrics.FilesMetrics.UploadSource;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadSource;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
 import com.zextras.carbonio.files.rest.types.UploadVersionResponse;
@@ -76,12 +76,12 @@ public class InternalBlobResource {
 
   private final BlobService blobService;
   private final TransferPool transferPool;
-  private final FilesMetrics filesMetrics;
+  private final FilesCounters filesCounters;
 
   @Inject
   public InternalBlobResource(
-      BlobService blobService, TransferPool transferPool, FilesMetrics filesMetrics) {
-    this.filesMetrics = filesMetrics;
+      BlobService blobService, TransferPool transferPool, FilesCounters filesCounters) {
+    this.filesCounters = filesCounters;
     this.blobService = blobService;
     this.transferPool = transferPool;
   }
@@ -244,8 +244,11 @@ public class InternalBlobResource {
         blobService
             .downloadFileById(nodeId, version, trustedRequester(userId))
             .orElseThrow(() -> notFoundOrForbidden(nodeId));
-    filesMetrics.recordDownload(DownloadSource.INTERNAL, DownloadScope.SINGLE);
-    return TransferStreaming.streamBlob(blob, resp, transferPool.get());
+    return TransferStreaming.streamBlob(
+        blob,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.INTERNAL, DownloadScope.SINGLE));
   }
 
   // --------------------------------------------------------------------------------------- shared

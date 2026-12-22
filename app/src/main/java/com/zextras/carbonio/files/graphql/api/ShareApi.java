@@ -23,8 +23,6 @@ import com.zextras.carbonio.files.graphql.model.ShareSort;
 import com.zextras.carbonio.files.graphql.model.support.NodeModelFactory;
 import com.zextras.carbonio.files.graphql.support.ShareCascadeHelper;
 import com.zextras.carbonio.files.graphql.validation.GraphQLInputValidator;
-import com.zextras.carbonio.files.metrics.FilesMetrics;
-import com.zextras.carbonio.files.metrics.FilesMetrics.ShareOrigin;
 import com.zextras.carbonio.files.utilities.NodeRules;
 import com.zextras.carbonio.files.utilities.PermissionsChecker;
 import io.quarkus.security.Authenticated;
@@ -55,7 +53,6 @@ public class ShareApi {
   @Inject NotificationRepository notificationRepository;
   @Inject FilesConfig filesConfig;
   @Inject GraphQLInputValidator validator;
-  @Inject FilesMetrics filesMetrics;
   @Inject @AuthenticatedUser UserMyself requester;
 
   static ShareModel toModel(Share share) {
@@ -197,7 +194,6 @@ public class ShareApi {
                 notificationRepository.createNewShareNotification(
                     sharedNode, requester, List.of(shareTargetId));
               }
-              filesMetrics.recordShareGranted(ShareOrigin.SHARE);
               return toModel(share);
             })
         .orElseThrow(() -> FilesGraphQLErrors.shareCreationError(nodeId, shareTargetId));

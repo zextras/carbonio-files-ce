@@ -91,7 +91,7 @@ class TransferStreamingRejectionTest {
           new BlobResponse(InputStream.nullInputStream(), "file.txt", 10L, "text/plain");
       HttpServerResponse resp = mock(HttpServerResponse.class);
 
-      Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool);
+      Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool, () -> {});
 
       CompletableFuture<Void> result = uni.subscribeAsCompletionStage();
       assertThatThrownBy(() -> result.get(5, TimeUnit.SECONDS))
@@ -122,7 +122,7 @@ class TransferStreamingRejectionTest {
           .thenReturn(succeeded);
       org.mockito.Mockito.when(resp.end()).thenReturn(succeeded);
 
-      Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool);
+      Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool, () -> {});
 
       try {
         uni.subscribeAsCompletionStage().get(5, TimeUnit.SECONDS);
@@ -163,7 +163,8 @@ class TransferStreamingRejectionTest {
           TransferStreaming.streamBlob(
               lazyBlob(opened, InputStream.nullInputStream()),
               mock(HttpServerResponse.class),
-              pool);
+              pool,
+              () -> {});
 
       CompletableFuture<Void> result = uni.subscribeAsCompletionStage();
       assertThatThrownBy(() -> result.get(5, TimeUnit.SECONDS))
@@ -184,7 +185,8 @@ class TransferStreamingRejectionTest {
 
     ExecutorService pool = Executors.newSingleThreadExecutor();
     try {
-      TransferStreaming.streamBlob(lazyBlob(opened, InputStream.nullInputStream()), resp, pool)
+      TransferStreaming.streamBlob(
+              lazyBlob(opened, InputStream.nullInputStream()), resp, pool, () -> {})
           .subscribeAsCompletionStage()
           .get(5, TimeUnit.SECONDS);
     } finally {
@@ -211,7 +213,7 @@ class TransferStreamingRejectionTest {
             10L,
             "text/plain");
 
-    Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool);
+    Uni<Void> uni = TransferStreaming.streamBlob(blob, resp, pool, () -> {});
 
     try {
       CompletableFuture<Void> result = uni.subscribeAsCompletionStage();

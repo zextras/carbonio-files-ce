@@ -32,9 +32,9 @@ import com.zextras.carbonio.files.exceptions.FileTypeMismatchException;
 import com.zextras.carbonio.files.exceptions.MaxNumberOfFileVersionsException;
 import com.zextras.carbonio.files.exceptions.OverwriteInProgressException;
 import com.zextras.carbonio.files.exceptions.ZipGenerationException;
-import com.zextras.carbonio.files.metrics.FilesMetrics;
-import com.zextras.carbonio.files.metrics.FilesMetrics.UploadKind;
-import com.zextras.carbonio.files.metrics.FilesMetrics.UploadSource;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadKind;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadSource;
 import com.zextras.carbonio.files.rest.services.OverwriteLeases.Lease;
 import com.zextras.carbonio.files.rest.services.VersionReservations.Reservation;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -104,7 +104,7 @@ public class BlobService {
   private final MimeTypeUtils mimeTypeUtils;
   private final Filestore fileStore;
   private final FilesConfig filesConfig;
-  private final FilesMetrics filesMetrics;
+  private final FilesCounters filesCounters;
 
   // P9 CE seams. QuotaChecker: CE ships a NoOpQuotaChecker default; Advanced supplies an
   // @Alternative @Priority(1) that enforces quota. UploadCompletionListener: CE registers none, so
@@ -127,7 +127,7 @@ public class BlobService {
       MimeTypeUtils mimeTypeUtils,
       Filestore fileStore,
       FilesConfig filesConfig,
-      FilesMetrics filesMetrics,
+      FilesCounters filesCounters,
       QuotaChecker quotaChecker,
       @Any Instance<UploadCompletionListener> uploadCompletionListeners,
       VersionReservations versionReservations,
@@ -143,7 +143,7 @@ public class BlobService {
     this.mimeTypeUtils = mimeTypeUtils;
     this.fileStore = fileStore;
     this.filesConfig = filesConfig;
-    this.filesMetrics = filesMetrics;
+    this.filesCounters = filesCounters;
     this.quotaChecker = quotaChecker;
     this.uploadCompletionListeners = uploadCompletionListeners;
     this.versionReservations = versionReservations;
@@ -426,7 +426,7 @@ public class BlobService {
       return Optional.empty();
     }
 
-    filesMetrics.recordUpload(UploadKind.NEW, source, uploadResponse.getSize());
+    filesCounters.recordUpload(UploadKind.NEW, source, uploadResponse.getSize());
 
     // P9 CE seam: notify listeners after a successful service-account upload (no user requester
     // entity). CE registers none, so this is a no-op fan-out.
@@ -674,7 +674,7 @@ public class BlobService {
 
     deleteTrimmedBlobs(ownerId, trimmedVersions);
     logUploaded(nodeId, version, uploadResponse);
-    filesMetrics.recordUpload(UploadKind.VERSION, source, uploadResponse.getSize());
+    filesCounters.recordUpload(UploadKind.VERSION, source, uploadResponse.getSize());
     return version;
   }
 
@@ -784,7 +784,7 @@ public class BlobService {
       ended = true;
       if (rewritten) {
         logUploaded(nodeId, version, uploadResponse);
-        filesMetrics.recordUpload(UploadKind.OVERWRITE, source, uploadResponse.getSize());
+        filesCounters.recordUpload(UploadKind.OVERWRITE, source, uploadResponse.getSize());
       } else {
         logger.warn(
             "Overwrite of version {} of node {} outlived its lease: the database is left as it is",
