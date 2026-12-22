@@ -183,6 +183,33 @@ class TransferStreamingDownloadCountTest {
   }
 
   @Test
+  void aFolderMarkerFollowedByAFailingFileIsNotCounted() throws Exception {
+    when(blobService.openZipEntryStream(any())).thenThrow(new RuntimeException("storage down"));
+
+    assertThatThrownBy(() -> streamZip(folderItem("dir"), fileItem("dir/a.txt")))
+        .hasCauseInstanceOf(java.io.IOException.class);
+
+    assertThat(counted).hasValue(0);
+  }
+
+  @Test
+  void aFolderMarkerFollowedByAGoodFileIsCountedOnce() throws Exception {
+    when(blobService.openZipEntryStream(any()))
+        .thenAnswer(invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
+
+    streamZip(folderItem("dir"), fileItem("dir/a.txt"));
+
+    assertThat(counted).hasValue(1);
+  }
+
+  @Test
+  void aZipPlanWithOnlyFoldersIsCountedOnceAtCompletion() throws Exception {
+    streamZip(folderItem("dir"), folderItem("dir/sub"));
+
+    assertThat(counted).hasValue(1);
+  }
+
+  @Test
   void anEmptyZipPlanIsNotCounted() throws Exception {
     streamZip();
 

@@ -170,4 +170,17 @@ class TransferPoolTest {
       }
     }
   }
+
+  @Test
+  void aTaskSubmittedAfterShutdownIsNotCountedAsRejected() {
+    TransferPool pool = newPool(1, 1);
+    ExecutorService executor = pool.get();
+    pool.shutdown();
+
+    assertThatThrownBy(() -> executor.execute(() -> {}))
+        .isInstanceOf(RejectedExecutionException.class);
+
+    assertThat(pool.meterRegistry.get("carbonio.files.transfer.rejected").counter().count())
+        .isZero();
+  }
 }

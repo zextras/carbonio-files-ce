@@ -17,7 +17,7 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.OverwriteLeaseRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.TombstoneRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.VersionReservationRepository;
-import com.zextras.carbonio.files.rest.services.BlobDeletionMetrics;
+import com.zextras.carbonio.files.metrics.BlobDeletionMetrics;
 import com.zextras.carbonio.files.rest.services.BlobKey;
 import com.zextras.carbonio.files.rest.services.BlobLifecycle;
 import io.quarkus.scheduler.Scheduled;

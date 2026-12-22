@@ -54,10 +54,6 @@ public class CollaborationLinkService {
     this.shareCascadeHelper = shareCascadeHelper;
   }
 
-  /**
-   * @param node the shared node
-   * @param shareGranted true when the click created a direct share or changed an existing one
-   */
   public record InvitationResult(Node node, boolean shareGranted) {}
 
   @Transactional

@@ -10,6 +10,7 @@ import jakarta.annotation.PreDestroy;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.jvm.ExecutorServiceMetrics;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -38,6 +39,7 @@ import org.slf4j.LoggerFactory;
  * (surfacing as a {@link java.util.concurrent.RejectedExecutionException} that the transfer helpers
  * translate into a failed transfer rather than a leaked storages stream).
  */
+@Startup
 @ApplicationScoped
 public class TransferPool {
 
@@ -90,7 +92,9 @@ public class TransferPool {
             new ArrayBlockingQueue<>(queueSize),
             threadFactory,
             (task, pool) -> {
-              rejected.increment();
+              if (!pool.isShutdown()) {
+                rejected.increment();
+              }
               abort.rejectedExecution(task, pool);
             });
     new ExecutorServiceMetrics(executor, NAME, List.of()).bindTo(meterRegistry);

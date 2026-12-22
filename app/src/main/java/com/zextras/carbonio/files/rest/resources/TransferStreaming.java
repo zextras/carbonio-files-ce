@@ -142,8 +142,9 @@ final class TransferStreaming {
    * entries pull their blob bytes lazily from storages via {@link
    * BlobService#openZipEntryStream(ZipItem)} — no blob is buffered in memory — and each entry
    * stream is closed as soon as it is drained. {@code onFirstEntryOpened} runs once, on the pool
-   * thread, when the first entry has been opened: it is not invoked for an empty plan, a rejected
-   * task or a failure before the first entry.
+   * thread, when the first file entry has been opened in storage, or when the archive completes if
+   * the plan has only folders: it is not invoked for an empty plan, a rejected task or a failure
+   * before the first file opens.
    */
   static Uni<Void> streamZip(
       ZipDownload zip,
@@ -195,23 +196,21 @@ final class TransferStreaming {
     // blocking cross-thread Vert.x write, restoring the decoupling the legacy 256 KiB pipe gave.
     OutputStream sink =
         new BufferedOutputStream(new BackpressuredResponseOutputStream(resp), 64 * 1024);
+    boolean counted = false;
+    boolean hasFolder = false;
     try (ZipOutputStream zos = new ZipOutputStream(sink)) {
-      boolean firstEntryOpened = false;
       for (ZipItem item : zip.getItems()) {
         if (item.isFolder()) {
+          hasFolder = true;
           zos.putNextEntry(new ZipEntry(item.getPath() + "/"));
-          if (!firstEntryOpened) {
-            firstEntryOpened = true;
-            onFirstEntryOpened.run();
-          }
           zos.closeEntry();
         } else {
           ZipEntry entry = new ZipEntry(item.getPath());
           entry.setSize(item.getSize());
           zos.putNextEntry(entry);
           try (InputStream in = blobService.openZipEntryStream(item)) {
-            if (!firstEntryOpened) {
-              firstEntryOpened = true;
+            if (!counted) {
+              counted = true;
               onFirstEntryOpened.run();
             }
             in.transferTo(zos);
@@ -225,6 +224,9 @@ final class TransferStreaming {
       zos.finish();
     }
     awaitVertx(resp.end());
+    if (!counted && hasFolder) {
+      onFirstEntryOpened.run();
+    }
   }
 
   /**

@@ -28,7 +28,7 @@ sample lines only, body ending with `# EOF`). Series names are the same in both.
 | `carbonio_files_uploads_total` | `kind`, `source` | An upload completes. `kind`: `new`, `version`, `overwrite` (only if the overwrite was written). `source`: `user` (`/upload`, `/upload-version`), `internal` (`/internal/accounts/{userId}/upload*`) |
 | `carbonio_files_uploaded_bytes_total` | `kind`, `source` | Same points, by the size stored |
 | `carbonio_files_downloads_total` | `source`, `scope` | The content stream has been opened in the storage (`single`) or the first entry of the archive has been opened (`zip`). `source`/`scope`: `user`/`single`, `user`/`zip`, `public_link`/`single`, `public_link`/`zip`, `internal`/`single`. `/check` endpoints, redirects, denied requests, an empty archive, a storage failure before the stream opens and a transfer pool rejection are not counted. A transfer interrupted after the stream opened is counted |
-| `carbonio_files_invites_accepted_total` | | After the commit, a click on a collaboration link (`/invite/{id}`) created a direct share or changed an existing one (no share before, inherited share made direct, or different permissions). Repeated clicks that change nothing and clicks of the node owner are not counted. `createShare` is not counted here: see `carbonio_graphql_operations_seconds_count{field="createShare"}` |
+| `carbonio_files_invites_accepted_total` | | After the commit, a click on a collaboration link (`/invite/{id}`) created a direct share or changed an existing one (no share before, inherited share made direct, or different permissions). Repeated clicks that change nothing and clicks of the node owner are not counted. Two concurrent clicks that both change the share may both be counted. `createShare` is not counted here: see `carbonio_graphql_operations_seconds_count{field="createShare"}` |
 
 ## Operational meters
 
@@ -38,7 +38,7 @@ series below exists from startup, except where noted.
 | Metric | Labels | Meaning |
 | ------ | ------ | ------- |
 | `carbonio_files_dependency_requests_seconds_*` | `dependency`, `operation`, `outcome` | Timer of the calls Files makes to an external service. `outcome`: `success`, `error` (any exception; a storage liveness check answering `ERROR` also counts as `error`) |
-| `carbonio_files_blobs_pending_deletion` | | Tombstoned blobs waiting for the purge, as loaded by the last purge run (before it deleted them). Absent until the first purge run (30 minutes after boot by default) |
+| `carbonio_files_blobs_pending_deletion` | | Tombstoned blobs waiting for the purge, as loaded by the last purge run (before it deleted them). Absent until the first purge run, which starts about 1 minute after boot; refreshed at every purge run |
 | `carbonio_files_blobs_deleted_total` | `outcome` | Blobs by the result of a deletion attempt on the storage |
 | `carbonio_files_transfer_rejected_total` | | Transfers refused (HTTP 503) because the transfer pool and its queue were full |
 | `executor_*{name="carbonio.files.transfer"}` | | Standard Micrometer executor gauges of the transfer pool (`executor_pool_size_threads`, `executor_active_threads`, `executor_queued_tasks`, `executor_queue_remaining_tasks`, `executor_pool_max_threads`, ...) |
@@ -48,7 +48,7 @@ series below exists from startup, except where noted.
 | `dependency` | `operation` | Call |
 | ------------ | ----------- | ---- |
 | `storage` | `upload` | Blob upload (POST and PUT) |
-| `storage` | `download` | Blob download, timed until the stream is open: the transfer itself is not included, so a slow client does not show up here |
+| `storage` | `download` | Blob download, timed until the stream is open: the transfer itself is not included, so a slow client does not show up here. It also records the existence check run after every new upload and version upload |
 | `storage` | `copy` | Blob copy |
 | `storage` | `delete` | Single blob delete |
 | `storage` | `bulk_delete` | Bulk blob delete (purge, node and version deletion) |
@@ -61,7 +61,7 @@ Counted per blob. A blob that keeps failing is counted `failed` at every attempt
 
 | `outcome` | Meaning |
 | --------- | ------- |
-| `deleted` | The storage confirmed the deletion and the tombstone was cleared |
+| `deleted` | The storage confirmed the deletion. It is counted before the tombstone is cleared: if clearing fails the purge retries the blob and it may be counted again |
 | `failed` | The storage reported the blob as not deleted; the tombstone is kept and the purge retries it |
 | `unknown` | The storage did not answer, or answered a null or malformed body: nothing is known about the batch, the tombstones are kept and no attempt is consumed |
 | `abandoned` | The storage rejected the blob on the last allowed attempt (3): the tombstone is dropped and the blob stays orphaned on the storage |
