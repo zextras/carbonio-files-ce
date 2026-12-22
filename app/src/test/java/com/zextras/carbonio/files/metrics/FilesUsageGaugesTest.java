@@ -220,11 +220,7 @@ class FilesUsageGaugesTest {
               String activeFolder = node(owner, NodeType.FOLDER, "LOCAL_ROOT", "LOCAL_ROOT", false);
               String nested =
                   node(
-                      otherOwner,
-                      NodeType.TEXT,
-                      activeFolder,
-                      "LOCAL_ROOT," + activeFolder,
-                      false);
+                      otherOwner, NodeType.TEXT, activeFolder, "LOCAL_ROOT," + activeFolder, false);
               String trashedTop = node(owner, NodeType.TEXT, "TRASH_ROOT", "TRASH_ROOT", false);
               String trashedFolder =
                   node(owner, NodeType.FOLDER, "TRASH_ROOT", "TRASH_ROOT", false);
@@ -241,7 +237,8 @@ class FilesUsageGaugesTest {
               entityManager.persist(version(nested, otherOwner, now - 29L * 24 * 3_600_000, 1, 10));
               entityManager.persist(version(trashedDeep, otherOwner, now, 1, 10));
               entityManager.persist(version(trashedTop, UUID.randomUUID().toString(), now, 1, 10));
-              entityManager.persist(version(active, UUID.randomUUID().toString(), now - 31L * 24 * 3_600_000, 2, 10));
+              entityManager.persist(
+                  version(active, UUID.randomUUID().toString(), now - 31L * 24 * 3_600_000, 2, 10));
               for (String id : List.of(active, nested, trashedTop, trashedFolder, trashedDeep)) {
                 entityManager.persist(link(id, null, null));
                 entityManager.persist(link(id, now - 1_000, "code"));

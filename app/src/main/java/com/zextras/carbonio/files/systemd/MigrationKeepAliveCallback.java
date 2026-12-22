@@ -34,7 +34,8 @@ public class MigrationKeepAliveCallback implements Callback {
           AFTER_EACH_MIGRATE,
           AFTER_MIGRATE,
           AFTER_MIGRATE_ERROR,
-          AFTER_MIGRATE_OPERATION_FINISH -> true;
+          AFTER_MIGRATE_OPERATION_FINISH ->
+          true;
       default -> false;
     };
   }

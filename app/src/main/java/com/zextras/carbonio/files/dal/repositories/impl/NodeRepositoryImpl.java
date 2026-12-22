@@ -1422,10 +1422,28 @@ public class NodeRepositoryImpl implements NodeRepository {
   private static String activeFileSql(String alias) {
     String trash = RootId.TRASH_ROOT;
     String prefix = escapeLike(trash + Node.ANCESTORS_SEPARATOR) + "%";
-    return alias + "node_category = " + NodeCategory.FILE.getValue()
-        + " AND " + alias + "hidden = false AND " + alias + "folder_id IS DISTINCT FROM '" + trash + "'"
-        + " AND (" + alias + "ancestor_ids IS NULL OR (" + alias + "ancestor_ids <> '" + trash + "'"
-        + " AND " + alias + "ancestor_ids NOT LIKE '" + prefix + "' ESCAPE '!'))";
+    return alias
+        + "node_category = "
+        + NodeCategory.FILE.getValue()
+        + " AND "
+        + alias
+        + "hidden = false AND "
+        + alias
+        + "folder_id IS DISTINCT FROM '"
+        + trash
+        + "'"
+        + " AND ("
+        + alias
+        + "ancestor_ids IS NULL OR ("
+        + alias
+        + "ancestor_ids <> '"
+        + trash
+        + "'"
+        + " AND "
+        + alias
+        + "ancestor_ids NOT LIKE '"
+        + prefix
+        + "' ESCAPE '!'))";
   }
 
   private static final String COUNT_FILE_OWNERS_SQL =
