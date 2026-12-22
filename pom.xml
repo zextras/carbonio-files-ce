@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
   <properties>
     <!-- Maven CI Friendly properties -->
-    <revision>3.0.22</revision>
+    <revision>3.0.23</revision>
     <changelist>-1</changelist>
 
     <carbonio-quarkus-extensions.version>1.18.2-216.3798554d-SNAPSHOT</carbonio-quarkus-extensions.version>
