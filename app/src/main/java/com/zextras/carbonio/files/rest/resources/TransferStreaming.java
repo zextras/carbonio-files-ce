@@ -223,10 +223,10 @@ final class TransferStreaming {
       }
       zos.finish();
     }
-    awaitVertx(resp.end());
     if (!counted && hasFolder) {
       onFirstEntryOpened.run();
     }
+    awaitVertx(resp.end());
   }
 
   /**

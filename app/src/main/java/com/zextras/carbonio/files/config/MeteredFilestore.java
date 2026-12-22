@@ -30,8 +30,16 @@ public final class MeteredFilestore implements Filestore {
   private final DependencyRequests requests;
 
   public MeteredFilestore(Filestore delegate, MeterRegistry registry) {
+    this(delegate, requests(registry));
+  }
+
+  MeteredFilestore(Filestore delegate, DependencyRequests requests) {
     this.delegate = delegate;
-    this.requests = new DependencyRequests(registry, DEPENDENCY, OPERATIONS);
+    this.requests = requests;
+  }
+
+  public static DependencyRequests requests(MeterRegistry registry) {
+    return new DependencyRequests(registry, DEPENDENCY, OPERATIONS);
   }
 
   @Override
