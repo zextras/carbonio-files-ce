@@ -21,6 +21,23 @@ sample lines only, body ending with `# EOF`). Series names are the same in both.
 | `carbonio_usage_files_shares` | `permission`, `origin` | Direct shares. `permission`: `read_only`, `read_and_write`, `read_and_share`, `read_write_and_share`. `origin`: `share`, `invite` (created via a collaboration link) |
 | `carbonio_usage_files_public_links` | `state`, `protected` | Public links of nodes that are not trashed (a link on a trashed node, or on a descendant of a trashed folder, is not counted). `state`: `active`, `expired`. `protected`: `true` when an access code is set |
 
+### Database cost
+
+Migration `V15__usage_gauge_indexes.sql` adds three indexes that keep the usage queries cheap on
+large installs (10M nodes: owners 9 s to 0.1 s, writers 1.7 s to 0.1 s, links 0.6 s to 0.1 s warm):
+
+- `revision_timestamp`, for the writers query;
+- `node_active_file_owner_id`, a partial index over visible files, for the owners query;
+- `node_trashed_node_id`, a partial index over trashed nodes, for the links query.
+
+All usage queries share a 120 s timeout. The indexes are created with `CREATE INDEX CONCURRENTLY`,
+so writes are not blocked, and Flyway runs with its PostgreSQL transactional lock off (otherwise the
+statement waits forever). On very large installs the build runs inside the service start, whose
+systemd `TimeoutStartSec` is 120 s (`package/carbonio-files.service`): to avoid that, create the
+indexes before upgrading with the three statements of the migration; it then does nothing. If
+PostgreSQL crashes during a build it leaves an `INVALID` index that `IF NOT EXISTS` skips: drop it
+and create it again.
+
 ## Counters
 
 | Metric | Labels | Counted when |
