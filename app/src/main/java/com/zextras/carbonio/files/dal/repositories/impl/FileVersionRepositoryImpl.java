@@ -233,9 +233,7 @@ public class FileVersionRepositoryImpl
   @Override
   public long countEditorsSince(long sinceMillis) {
     return getEntityManager()
-        .createQuery(
-            COUNT_EDITORS_SINCE_JPQL,
-            Long.class)
+        .createQuery(COUNT_EDITORS_SINCE_JPQL, Long.class)
         .setParameter("since", sinceMillis)
         .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
         .getSingleResult();

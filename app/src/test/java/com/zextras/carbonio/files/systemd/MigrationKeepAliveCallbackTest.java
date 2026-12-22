@@ -51,7 +51,8 @@ class MigrationKeepAliveCallbackTest {
         .toList();
   }
 
-  private static Flyway flyway(DataSource dataSource, Path dir, MigrationKeepAliveCallback callback) {
+  private static Flyway flyway(
+      DataSource dataSource, Path dir, MigrationKeepAliveCallback callback) {
     return Flyway.configure()
         .dataSource(dataSource)
         .locations("filesystem:" + dir)
@@ -112,11 +113,11 @@ class MigrationKeepAliveCallbackTest {
   }
 
   @Test
-  void threadIsAliveWhileTheMigrationRunsAndStoppedWhenItFails(@TempDir Path dir)
-      throws Exception {
+  void threadIsAliveWhileTheMigrationRunsAndStoppedWhenItFails(@TempDir Path dir) throws Exception {
     DataSource dataSource = PostgresTestDatabases.create(postgres);
     Files.writeString(
-        dir.resolve("V1__bad.sql"), "SELECT pg_sleep(2);\nSELECT * FROM table_that_does_not_exist;\n");
+        dir.resolve("V1__bad.sql"),
+        "SELECT pg_sleep(2);\nSELECT * FROM table_that_does_not_exist;\n");
     AtomicBoolean done = new AtomicBoolean();
     CompletableFuture<Boolean> threadSeen = watchForThread(done);
 
@@ -136,7 +137,10 @@ class MigrationKeepAliveCallbackTest {
   @Test
   void migrationLessBootLeavesNoThread(@TempDir Path dir) throws Exception {
     Flyway flyway =
-        flyway(PostgresTestDatabases.create(postgres), dir, new MigrationKeepAliveCallback(() -> null));
+        flyway(
+            PostgresTestDatabases.create(postgres),
+            dir,
+            new MigrationKeepAliveCallback(() -> null));
 
     flyway.migrate();
     flyway.migrate();

@@ -38,9 +38,9 @@ class UsageGaugeQueryPlanDalTest {
             .statementInspector(
                 (StatementInspector)
                     sql -> {
-                  statements.add(sql);
-                  return sql;
-                })
+                      statements.add(sql);
+                      return sql;
+                    })
             .openSession()) {
       session.createQuery(jpql, Object.class).setParameter(parameter, value).getSingleResult();
     }
