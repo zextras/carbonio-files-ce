@@ -7,6 +7,7 @@ package com.zextras.carbonio.files.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
@@ -38,6 +39,7 @@ class TransferPoolTest {
     TransferPool pool = new TransferPool();
     pool.maxThreads = maxThreads;
     pool.queueSize = queueSize;
+    pool.meterRegistry = new SimpleMeterRegistry();
     pool.init();
     return pool;
   }
@@ -90,6 +92,50 @@ class TransferPoolTest {
           .isInstanceOf(RejectedExecutionException.class);
     } finally {
       releaseFirstTask.countDown();
+      pool.shutdown();
+    }
+  }
+
+  @Test
+  void rejectionsAreCountedAndStillAbortTheCaller() throws InterruptedException {
+    TransferPool pool = newPool(1, 1);
+    ExecutorService executor = pool.get();
+    CountDownLatch firstTaskStarted = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try {
+      executor.execute(
+          () -> {
+            firstTaskStarted.countDown();
+            awaitUninterruptibly(release);
+          });
+      assertThat(firstTaskStarted.await(5, TimeUnit.SECONDS)).isTrue();
+      executor.execute(() -> awaitUninterruptibly(release));
+      assertThat(pool.meterRegistry.get("carbonio.files.transfer.rejected").counter().count())
+          .isZero();
+
+      assertThatThrownBy(() -> executor.execute(() -> {}))
+          .isInstanceOf(RejectedExecutionException.class);
+      assertThatThrownBy(() -> executor.execute(() -> {}))
+          .isInstanceOf(RejectedExecutionException.class);
+
+      assertThat(pool.meterRegistry.get("carbonio.files.transfer.rejected").counter().count())
+          .isEqualTo(2.0);
+      assertThat(
+              pool.meterRegistry
+                  .get("executor.pool.max")
+                  .tag("name", "carbonio.files.transfer")
+                  .gauge()
+                  .value())
+          .isEqualTo(1.0);
+      assertThat(
+              pool.meterRegistry
+                  .get("executor.queued")
+                  .tag("name", "carbonio.files.transfer")
+                  .gauge()
+                  .value())
+          .isEqualTo(1.0);
+    } finally {
+      release.countDown();
       pool.shutdown();
     }
   }

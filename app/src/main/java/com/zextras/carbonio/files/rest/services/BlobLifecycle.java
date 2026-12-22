@@ -42,17 +42,20 @@ public class BlobLifecycle {
   private final TombstoneRepository tombstoneRepository;
   private final VersionReservationRepository reservationRepository;
   private final Transactions transactions;
+  private final BlobDeletionMetrics metrics;
 
   @Inject
   public BlobLifecycle(
       Filestore fileStore,
       TombstoneRepository tombstoneRepository,
       VersionReservationRepository reservationRepository,
-      Transactions transactions) {
+      Transactions transactions,
+      BlobDeletionMetrics metrics) {
     this.fileStore = fileStore;
     this.tombstoneRepository = tombstoneRepository;
     this.reservationRepository = reservationRepository;
     this.transactions = transactions;
+    this.metrics = metrics;
   }
 
   /**
@@ -75,10 +78,12 @@ public class BlobLifecycle {
     } catch (Exception e) {
       // NPE = malformed body: unknown outcome, not a per-blob failure.
       logger.warn("Bulk delete for owner {} failed: {}. Outcome unknown.", ownerId, e.getMessage());
+      metrics.unknown(keys.size());
       return Optional.empty();
     }
     if (failed == null) {
       logger.warn("Bulk delete for owner {} returned null. Outcome unknown.", ownerId);
+      metrics.unknown(keys.size());
       return Optional.empty();
     }
     Set<String> failedNodes = new HashSet<>();
@@ -89,10 +94,12 @@ public class BlobLifecycle {
                 .ifPresentOrElse(
                     version -> failedKeys.add(new BlobKey(item.getNode(), version)),
                     () -> failedNodes.add(item.getNode())));
-    return Optional.of(
+    Set<BlobKey> notDeleted =
         keys.stream()
             .filter(k -> failedKeys.contains(k) || failedNodes.contains(k.nodeId()))
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toSet());
+    metrics.deleted(keys.stream().filter(k -> !notDeleted.contains(k)).count());
+    return Optional.of(notDeleted);
   }
 
   /** Runs after the commit that wrote the tombstones; never throws. */
@@ -107,6 +114,7 @@ public class BlobLifecycle {
       delete(ownerId, batch)
           .ifPresent(
               failed -> {
+                metrics.failed(failed.size());
                 List<TombstonePK> deleted =
                     batch.stream()
                         .filter(k -> !failed.contains(k))
