@@ -9,11 +9,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import graphql.execution.ExecutionStepInfo;
 import graphql.schema.GraphQLFieldDefinition;
@@ -196,7 +196,10 @@ class ErrorLoggingEventingServiceTest {
 
     for (int i = 0; i < 50; i++) {
       state.record(
-          "Op", "/op/" + i, new IllegalStateException("distinct-" + i), nestedStep(nestedStep(root)));
+          "Op",
+          "/op/" + i,
+          new IllegalStateException("distinct-" + i),
+          nestedStep(nestedStep(root)));
     }
 
     assertThat(registry.get(COUNTER).tags("call", "findNodes").counter().count()).isEqualTo(1.0);

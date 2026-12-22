@@ -5,10 +5,11 @@
 package com.zextras.carbonio.files.rest.resources;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.zextras.carbonio.files.exceptions.NodeNotFoundException;
+import com.zextras.carbonio.files.exceptions.ZipGenerationException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.vertx.core.Context;
@@ -17,8 +18,6 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.http.impl.HttpServerRequestInternal;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
-import com.zextras.carbonio.files.exceptions.NodeNotFoundException;
-import com.zextras.carbonio.files.exceptions.ZipGenerationException;
 import java.util.NoSuchElementException;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
@@ -64,7 +63,8 @@ class BlobExceptionMapperTest {
 
   private static final String COUNTER = "carbonio.unexpected.exceptions";
 
-  private static BlobExceptionMapper mapper(MeterRegistry registry, String method, Object template) {
+  private static BlobExceptionMapper mapper(
+      MeterRegistry registry, String method, Object template) {
     HttpServerRequestInternal request = mock(HttpServerRequestInternal.class);
     Context context = mock(Context.class);
     when(request.method()).thenReturn(HttpMethod.valueOf(method));

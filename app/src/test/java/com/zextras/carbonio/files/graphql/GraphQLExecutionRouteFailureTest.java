@@ -37,8 +37,7 @@ class GraphQLExecutionRouteFailureTest {
   @Test
   void anUnexpectedFailureAnsweredWithAnEmptyServerErrorIsCountedAsUnknown() {
     var registry = new SimpleMeterRegistry();
-    RoutingContext ctx =
-        failing(new CompletionException(new IllegalStateException("boom")), false);
+    RoutingContext ctx = failing(new CompletionException(new IllegalStateException("boom")), false);
 
     GraphQLExecutionRoute.endWithoutBody(ctx, registry);
 
@@ -68,7 +67,8 @@ class GraphQLExecutionRouteFailureTest {
   void aFailureAfterTheResponseHeadWasWrittenIsNotCounted() {
     var registry = new SimpleMeterRegistry();
 
-    GraphQLExecutionRoute.endWithoutBody(failing(new IllegalStateException("late"), true), registry);
+    GraphQLExecutionRoute.endWithoutBody(
+        failing(new IllegalStateException("late"), true), registry);
 
     assertThat(registry.getMeters()).isEmpty();
   }
