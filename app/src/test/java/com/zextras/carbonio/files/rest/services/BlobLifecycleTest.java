@@ -29,6 +29,7 @@ import com.zextras.filestore.model.BulkDeleteRequestItem;
 import com.zextras.filestore.model.BulkDeleteResponseItem;
 import com.zextras.filestore.model.FilesIdentifier;
 import com.zextras.filestore.model.IdentifierType;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -50,6 +51,7 @@ class BlobLifecycleTest {
   private VersionReservationRepository reservations;
   private Transactions transactions;
   private BlobLifecycle blobLifecycle;
+  private SimpleMeterRegistry registry;
 
   private static BulkDeleteResponseItem failed(String nodeId, Integer version) {
     BulkDeleteResponseItem item = mock(BulkDeleteResponseItem.class);
@@ -66,7 +68,10 @@ class BlobLifecycleTest {
     transactions = mock(Transactions.class);
     when(transactions.inNewTransaction(any()))
         .thenAnswer(invocation -> invocation.<Callable<?>>getArgument(0).call());
-    blobLifecycle = new BlobLifecycle(fileStore, tombstones, reservations, transactions);
+    registry = new SimpleMeterRegistry();
+    blobLifecycle =
+        new BlobLifecycle(
+            fileStore, tombstones, reservations, transactions, new BlobDeletionMetrics(registry));
   }
 
   @Test
@@ -78,6 +83,33 @@ class BlobLifecycleTest {
 
     verify(tombstones).deleteTombstones(List.of(new TombstonePK("n1", 3)));
     verifyNoMoreInteractions(tombstones);
+  }
+
+  private double count(String outcome) {
+    return registry.get("carbonio.files.blobs.deleted").tag("outcome", outcome).counter().count();
+  }
+
+  @Test
+  void countsDeletedAndFailedBlobsOfADeleteAndClear() throws Exception {
+    List<BulkDeleteResponseItem> failed = List.of(failed("n1", 2));
+    when(fileStore.bulkDelete(eq(IdentifierType.files), eq("owner"), anyList())).thenReturn(failed);
+
+    blobLifecycle.deleteAndClear("owner", List.of(new BlobKey("n1", 2), new BlobKey("n1", 3)));
+
+    assertThat(count("deleted")).isEqualTo(1.0);
+    assertThat(count("failed")).isEqualTo(1.0);
+    assertThat(count("unknown")).isZero();
+    assertThat(count("abandoned")).isZero();
+  }
+
+  @Test
+  void countsEveryBlobOfAnUnknownAnswerAsUnknown() throws Exception {
+    when(fileStore.bulkDelete(any(), anyString(), anyList())).thenReturn(null);
+
+    blobLifecycle.deleteAndClear("owner", List.of(new BlobKey("n1", 1), new BlobKey("n1", 2)));
+
+    assertThat(count("unknown")).isEqualTo(2.0);
+    assertThat(count("deleted")).isZero();
   }
 
   @Test

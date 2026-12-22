@@ -9,6 +9,8 @@ import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService
 import com.zextras.filestore.api.Filestore;
 import com.zextras.storages.api.StoragesClient;
 import com.zextras.storages.internal.client.StoragesClientImp;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
@@ -35,12 +37,16 @@ public class FilestoreProducer {
 
   private final NetworkingConfigService networkingConfig;
 
+  private final MeterRegistry meterRegistry;
+
   @Inject
-  public FilestoreProducer(NetworkingConfigService networkingConfig) {
+  public FilestoreProducer(NetworkingConfigService networkingConfig, MeterRegistry meterRegistry) {
     this.networkingConfig = networkingConfig;
+    this.meterRegistry = meterRegistry;
   }
 
   @Produces
+  @Startup
   @ApplicationScoped
   public Filestore produceFilestore() {
     String host =
@@ -55,7 +61,8 @@ public class FilestoreProducer {
     String storagesUrl =
         String.format("%s://%s:%s", Constants.Config.Storages.DEFAULT_PROTOCOL, host, port);
 
-    return StoragesClientImp.atUrl(storagesUrl, storagesHttpClient());
+    return new MeteredFilestore(
+        StoragesClientImp.atUrl(storagesUrl, storagesHttpClient()), meterRegistry);
   }
 
   // Copy and bulk delete answer only when the whole work is done: the only limit is one hour of

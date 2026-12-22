@@ -17,6 +17,7 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.OverwriteLeaseRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.TombstoneRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.VersionReservationRepository;
+import com.zextras.carbonio.files.rest.services.BlobDeletionMetrics;
 import com.zextras.carbonio.files.rest.services.BlobKey;
 import com.zextras.carbonio.files.rest.services.BlobLifecycle;
 import io.quarkus.scheduler.Scheduled;
@@ -71,6 +72,7 @@ public class PurgeService {
   private final BlobLifecycle blobLifecycle;
   private final Transactions transactions;
   private final Duration reservationExpiry;
+  private final BlobDeletionMetrics metrics;
 
   @Inject
   public PurgeService(
@@ -81,6 +83,7 @@ public class PurgeService {
       OverwriteLeaseRepository overwriteLeaseRepository,
       BlobLifecycle blobLifecycle,
       Transactions transactions,
+      BlobDeletionMetrics metrics,
       @ConfigProperty(name = "carbonio.files.reservation-purge.expiry", defaultValue = "24h")
           Duration reservationExpiry) {
     this.nodeRepository = nodeRepository;
@@ -91,6 +94,7 @@ public class PurgeService {
     this.blobLifecycle = blobLifecycle;
     this.transactions = transactions;
     this.reservationExpiry = reservationExpiry;
+    this.metrics = metrics;
   }
 
   void purgeTrashedNodes(long retentionDays) {
@@ -164,6 +168,7 @@ public class PurgeService {
 
   void purgeTombstones() {
     List<Tombstone> tombstones = tombstoneRepository.getTombstones();
+    metrics.pendingDeletion(tombstones.size());
     if (tombstones.isEmpty()) {
       return;
     }
@@ -193,6 +198,7 @@ public class PurgeService {
     // Remove confirmed-deleted tombstones; apply retry-cap to failed ones.
     List<TombstonePK> toDelete = new ArrayList<>();
     List<TombstonePK> toCount = new ArrayList<>();
+    int abandoned = 0;
     for (Tombstone t : ownerTombstones) {
       TombstonePK id = new TombstonePK(t.getNodeId(), t.getVersion());
       if (!failedKeys.get().contains(new BlobKey(t.getNodeId(), t.getVersion()))) {
@@ -206,11 +212,14 @@ public class PurgeService {
             t.getVersion(),
             t.getAttempts() + 1);
         toDelete.add(id);
+        abandoned++;
       } else {
         // Genuine per-blob PowerStore rejection: count an attempt toward the retry cap.
         toCount.add(id);
       }
     }
+    metrics.abandoned(abandoned);
+    metrics.failed(toCount.size());
     if (!toDelete.isEmpty()) {
       tombstoneRepository.deleteTombstones(toDelete);
     }

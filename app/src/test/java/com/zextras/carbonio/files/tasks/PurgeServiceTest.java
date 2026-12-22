@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -33,11 +34,13 @@ import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.OverwriteLeaseRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.TombstoneRepository;
 import com.zextras.carbonio.files.dal.repositories.interfaces.VersionReservationRepository;
+import com.zextras.carbonio.files.rest.services.BlobDeletionMetrics;
 import com.zextras.carbonio.files.rest.services.BlobKey;
 import com.zextras.carbonio.files.rest.services.BlobLifecycle;
 import com.zextras.filestore.api.Filestore;
 import com.zextras.filestore.model.BulkDeleteResponseItem;
 import com.zextras.filestore.model.IdentifierType;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -79,6 +82,7 @@ class PurgeServiceTest {
   private Filestore filestore;
   private Transactions transactions;
   private PurgeService purgeService;
+  private SimpleMeterRegistry registry;
 
   private static final long TRASHED_AT = System.currentTimeMillis() - 40L * 86400 * 1000;
 
@@ -210,6 +214,8 @@ class PurgeServiceTest {
               }
               return keysByOwner;
             });
+    registry = new SimpleMeterRegistry();
+    BlobDeletionMetrics blobMetrics = new BlobDeletionMetrics(registry);
     purgeService =
         new PurgeService(
             nodeRepository,
@@ -218,8 +224,13 @@ class PurgeServiceTest {
             versionReservationRepository,
             overwriteLeaseRepository,
             new BlobLifecycle(
-                filestore, tombstoneRepository, versionReservationRepository, transactions),
+                filestore,
+                tombstoneRepository,
+                versionReservationRepository,
+                transactions,
+                blobMetrics),
             transactions,
+            blobMetrics,
             Duration.ofHours(24));
   }
 
@@ -646,6 +657,93 @@ class PurgeServiceTest {
     purgeService.purgeTombstones();
 
     verifyNoMoreInteractions(filestore);
+  }
+
+  private double deleted(String outcome) {
+    return registry.get("carbonio.files.blobs.deleted").tag("outcome", outcome).counter().count();
+  }
+
+  private Double pending() {
+    return registry.find("carbonio.files.blobs.pending.deletion").gauge() == null
+        ? null
+        : registry.get("carbonio.files.blobs.pending.deletion").gauge().value();
+  }
+
+  @Test
+  void theDeletedCountersAreRegisteredAtZeroAndThePendingGaugeIsAbsentBeforeTheFirstRun() {
+    for (String outcome : List.of("deleted", "failed", "unknown", "abandoned")) {
+      assertThat(deleted(outcome)).isZero();
+    }
+    assertThat(pending()).isNull();
+  }
+
+  @Test
+  void aRunCountsDeletedFailedAndExposesThePendingTombstones() throws Exception {
+    givenTombstones(
+        List.of(
+            new Tombstone("node-ok", "owner-1", 1L, 1), new Tombstone("node-ko", "owner-1", 1L, 1)));
+    List<BulkDeleteResponseItem> rejected = List.of(failedItem("node-ko"));
+    when(filestore.bulkDelete(eq(IdentifierType.files), eq("owner-1"), anyList()))
+        .thenReturn(rejected);
+
+    purgeService.purgeTombstones();
+
+    assertThat(pending()).isEqualTo(2.0);
+    assertThat(deleted("deleted")).isEqualTo(1.0);
+    assertThat(deleted("failed")).isEqualTo(1.0);
+    assertThat(deleted("unknown")).isZero();
+    assertThat(deleted("abandoned")).isZero();
+  }
+
+  @Test
+  void anOutageCountsTheBlobsAsUnknown() throws Exception {
+    givenTombstones(List.of(new Tombstone("node-b", "owner-3", 1L, 1)));
+    when(filestore.bulkDelete(eq(IdentifierType.files), eq("owner-3"), anyList()))
+        .thenThrow(new RuntimeException("connection refused"));
+
+    purgeService.purgeTombstones();
+
+    assertThat(deleted("unknown")).isEqualTo(1.0);
+    assertThat(deleted("deleted")).isZero();
+    assertThat(deleted("failed")).isZero();
+  }
+
+  @Test
+  void aBlobRejectedUntilTheRetryCapIsCountedFailedTwiceThenAbandoned() throws Exception {
+    Tombstone tombstone = new Tombstone("node-e", "owner-6", 1L, 1);
+    givenTombstones(List.of(tombstone));
+    List<BulkDeleteResponseItem> rejected = List.of(failedItem("node-e"));
+    when(filestore.bulkDelete(eq(IdentifierType.files), eq("owner-6"), anyList()))
+        .thenReturn(rejected);
+
+    purgeService.purgeTombstones();
+    purgeService.purgeTombstones();
+    purgeService.purgeTombstones();
+
+    assertThat(deleted("failed")).isEqualTo(2.0);
+    assertThat(deleted("abandoned")).isEqualTo(1.0);
+    assertThat(deleted("deleted")).isZero();
+  }
+
+  @Test
+  void thePendingGaugeIsZeroWhenThereAreNoTombstones() {
+    givenTombstones(List.of());
+
+    purgeService.purgeTombstones();
+
+    assertThat(pending()).isZero();
+  }
+
+  @Test
+  void theBlobsOfATrashedTreeAreCountedDeleted() throws Exception {
+    givenTrashedTree();
+    when(filestore.bulkDelete(eq(IdentifierType.files), anyString(), anyList()))
+        .thenReturn(List.of());
+
+    purgeService.purgeTrashedNodes(30);
+
+    assertThat(deleted("deleted")).isGreaterThan(0.0);
+    assertThat(deleted("failed")).isZero();
   }
 
   // ------------------------------------------------------------------- purgeExpiredReservations
