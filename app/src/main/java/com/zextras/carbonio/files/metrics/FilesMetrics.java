@@ -62,7 +62,12 @@ public class FilesMetrics implements UsageMetrics {
   }
 
   private static final long ACTIVE_WINDOW_MILLIS = Duration.ofDays(30).toMillis();
-  private static final String OTHER = "other";
+  private static final Map<Short, String> PERMISSIONS =
+      Map.of(
+          SharePermission.READ_ONLY.mValue, "read_only",
+          SharePermission.READ_AND_WRITE.mValue, "read_and_write",
+          SharePermission.READ_AND_SHARE.mValue, "read_and_share",
+          SharePermission.READ_WRITE_AND_SHARE.mValue, "read_write_and_share");
 
   private final NodeRepository nodeRepository;
   private final FileVersionRepository fileVersionRepository;
@@ -172,34 +177,21 @@ public class FilesMetrics implements UsageMetrics {
         transactions.inNewTransaction(shareRepository::countDirectByRightsAndOrigin);
     Map<List<String>, Long> byLabels = new LinkedHashMap<>();
     for (String permission :
-        List.of("read_only", "read_and_write", "read_and_share", "read_write_and_share", OTHER)) {
+        List.of("read_only", "read_and_write", "read_and_share", "read_write_and_share")) {
       for (String origin : List.of("share", "invite")) {
         byLabels.put(List.of(permission, origin), 0L);
       }
     }
     for (ShareRepository.ShareCount count : counts) {
-      byLabels.merge(
-          List.of(permissionLabel(count.rights()), count.createdViaLink() ? "invite" : "share"),
-          count.count(),
-          Long::sum);
+      String permission = PERMISSIONS.get(count.rights());
+      if (permission != null) {
+        byLabels.merge(
+            List.of(permission, count.createdViaLink() ? "invite" : "share"),
+            count.count(),
+            Long::sum);
+      }
     }
     return byLabels;
-  }
-
-  private static String permissionLabel(short rights) {
-    if (rights == SharePermission.READ_ONLY.mValue) {
-      return "read_only";
-    }
-    if (rights == SharePermission.READ_AND_WRITE.mValue) {
-      return "read_and_write";
-    }
-    if (rights == SharePermission.READ_AND_SHARE.mValue) {
-      return "read_and_share";
-    }
-    if (rights == SharePermission.READ_WRITE_AND_SHARE.mValue) {
-      return "read_write_and_share";
-    }
-    return OTHER;
   }
 
   private Map<List<String>, Long> linksByLabels() {

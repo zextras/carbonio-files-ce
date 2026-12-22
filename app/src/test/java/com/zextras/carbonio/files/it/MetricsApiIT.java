@@ -146,7 +146,7 @@ class MetricsApiIT extends AbstractFilesIT {
                 isSeries(
                     line,
                     "carbonio_usage_files_shares",
-                    "permission=\"other\"",
+                    "permission=\"read_and_share\"",
                     "origin=\"share\""))
         .anyMatch(
             line ->

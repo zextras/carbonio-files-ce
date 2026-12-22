@@ -146,7 +146,7 @@ class FilesMetricsTest {
 
     Map<List<String>, Long> shares = shares();
 
-    Assertions.assertThat(shares).hasSize(10).containsEntry(List.of("other", "invite"), 0L);
+    Assertions.assertThat(shares).hasSize(8).containsEntry(List.of("read_and_share", "invite"), 0L);
     Assertions.assertThat(shares.values()).containsOnly(0L);
   }
 
@@ -166,13 +166,13 @@ class FilesMetricsTest {
 
     Map<List<String>, Long> shares = shares();
 
-    Assertions.assertThat(shares).hasSize(10);
+    Assertions.assertThat(shares).hasSize(8);
     Assertions.assertThat(shares.get(List.of("read_only", "share"))).isEqualTo(4);
     Assertions.assertThat(shares.get(List.of("read_and_write", "invite"))).isEqualTo(3);
     Assertions.assertThat(shares.get(List.of("read_and_share", "share"))).isEqualTo(2);
     Assertions.assertThat(shares.get(List.of("read_write_and_share", "invite"))).isEqualTo(1);
     Assertions.assertThat(shares.get(List.of("read_write_and_share", "share"))).isEqualTo(6);
-    Assertions.assertThat(shares.get(List.of("other", "share"))).isEqualTo(8);
+    Assertions.assertThat(shares.values().stream().mapToLong(Long::longValue).sum()).isEqualTo(16);
     Assertions.assertThat(shares.get(List.of("read_only", "invite"))).isZero();
   }
 

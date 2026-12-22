@@ -12,7 +12,7 @@ every series exists from startup.
 | `carbonio_usage_files_bytes` | | Bytes of all stored versions, trash and closed accounts included |
 | `carbonio_usage_files_owners` | | Distinct owners of at least one visible file (not hidden, not trashed) |
 | `carbonio_usage_files_active_users_last30d` | | Distinct editors of a version written in the last 30 days |
-| `carbonio_usage_files_shares` | `permission`, `origin` | Direct shares. `permission`: `read_only`, `read_and_write`, `read_and_share`, `read_write_and_share`, `other`. `origin`: `share`, `invite` (created via a collaboration link) |
+| `carbonio_usage_files_shares` | `permission`, `origin` | Direct shares. `permission`: `read_only`, `read_and_write`, `read_and_share`, `read_write_and_share`. `origin`: `share`, `invite` (created via a collaboration link) |
 | `carbonio_usage_files_public_links` | `state`, `protected` | Public links. `state`: `active`, `expired`. `protected`: `true` when an access code is set |
 
 ## Counters

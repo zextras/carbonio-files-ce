@@ -142,10 +142,13 @@ class FilesUsageGaugesTest {
     Assertions.assertThat(number(suppliers, "carbonio.usage.files.active.users.last30d"))
         .isEqualTo(activeBefore + 1);
     Map<List<String>, Long> shares = labelled(suppliers, "carbonio.usage.files.shares");
-    Assertions.assertThat(shares).hasSize(10);
+    Assertions.assertThat(shares).hasSize(8);
     Assertions.assertThat(delta(shares, sharesBefore, "read_only", "share")).isEqualTo(1);
     Assertions.assertThat(delta(shares, sharesBefore, "read_and_write", "invite")).isEqualTo(1);
-    Assertions.assertThat(delta(shares, sharesBefore, "other", "share")).isEqualTo(1);
+    Assertions.assertThat(
+            shares.values().stream().mapToLong(Long::longValue).sum()
+                - sharesBefore.values().stream().mapToLong(Long::longValue).sum())
+        .isEqualTo(2);
     Map<List<String>, Long> links = labelled(suppliers, "carbonio.usage.files.public.links");
     Assertions.assertThat(links).hasSize(4);
     Assertions.assertThat(delta(links, linksBefore, "active", "false")).isEqualTo(1);
