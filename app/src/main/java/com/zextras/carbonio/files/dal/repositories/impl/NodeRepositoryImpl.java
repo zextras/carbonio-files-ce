@@ -1424,19 +1424,27 @@ public class NodeRepositoryImpl implements NodeRepository {
     return counts;
   }
 
+  static final String NOT_TRASHED_PREDICATE =
+      "n.mParentId is distinct from :trash and (n.mAncestorIds is null or"
+          + " (n.mAncestorIds <> :trashRoot and n.mAncestorIds not like :trashPrefix escape '!'))";
+
+  static <T> TypedQuery<T> bindNotTrashedParameters(TypedQuery<T> query) {
+    query.setParameter("trash", normalizeId(RootId.TRASH_ROOT));
+    query.setParameter("trashRoot", RootId.TRASH_ROOT);
+    query.setParameter(
+        "trashPrefix", escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR) + "%");
+    return query;
+  }
+
   @Override
   public long countFileOwners() {
-    return entityManager
-        .createQuery(
-            "select count(distinct n.mOwnerId) from Node n where n.mNodeCategory = :file"
-                + " and n.mHidden = false and n.mParentId is distinct from :trash"
-                + " and (n.mAncestorIds is null or (n.mAncestorIds <> :trashRoot"
-                + " and n.mAncestorIds not like :trashPrefix escape '!'))",
-            Long.class)
+    return bindNotTrashedParameters(
+            entityManager.createQuery(
+                "select count(distinct n.mOwnerId) from Node n where n.mNodeCategory = :file"
+                    + " and n.mHidden = false and "
+                    + NOT_TRASHED_PREDICATE,
+                Long.class))
         .setParameter("file", NodeCategory.FILE.getValue())
-        .setParameter("trash", normalizeId(RootId.TRASH_ROOT))
-        .setParameter("trashRoot", RootId.TRASH_ROOT)
-        .setParameter("trashPrefix", escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR) + "%")
         .setHint("jakarta.persistence.query.timeout", 60_000)
         .getSingleResult();
   }
