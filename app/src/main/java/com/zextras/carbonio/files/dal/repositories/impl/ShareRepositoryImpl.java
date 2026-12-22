@@ -352,7 +352,7 @@ public class ShareRepositoryImpl implements ShareRepository, PanacheRepositoryBa
             "select s.permissions, s.createdViaLink, count(s) from Share s where s.direct = true"
                 + " group by s.permissions, s.createdViaLink",
             Object[].class)
-        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
         .getResultList()
         .stream()
         .map(

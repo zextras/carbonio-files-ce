@@ -222,7 +222,7 @@ public class FileVersionRepositoryImpl
   public long sumSizes() {
     return getEntityManager()
         .createQuery("select coalesce(sum(f.mSize), 0) from FileVersion f", Long.class)
-        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
         .getSingleResult();
   }
 
@@ -230,10 +230,11 @@ public class FileVersionRepositoryImpl
   public long countEditorsSince(long sinceMillis) {
     return getEntityManager()
         .createQuery(
-            "select count(distinct f.mLastEditorId) from FileVersion f where f.mUpdatedAt > :since",
+            "select count(*) from (select distinct f.mLastEditorId as e from FileVersion f"
+                + " where f.mUpdatedAt > :since) x",
             Long.class)
         .setParameter("since", sinceMillis)
-        .setHint("jakarta.persistence.query.timeout", 60_000)
+        .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
         .getSingleResult();
   }
 }

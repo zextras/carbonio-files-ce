@@ -113,18 +113,20 @@ public class LinkRepositoryImpl implements LinkRepository, PanacheRepositoryBase
             then 1 else 0 end),
         sum(case when l.expiresAt <= :now and l.accessCode is null then 1 else 0 end),
         sum(case when l.expiresAt <= :now and l.accessCode is not null then 1 else 0 end)
-      from Link l, Node n
-      where n.mId = l.nodeId and\s
+      from Link l
+      where not exists (
+        select 1 from Node n where n.mId = l.nodeId and\s
       """
-          + NodeRepositoryImpl.NOT_TRASHED_PREDICATE;
+          + NodeRepositoryImpl.TRASHED_JPQL_PREDICATE
+          + ")";
 
   @Override
   public List<LinkCount> countByStateAndProtection(long nowMillis) {
     Object[] row =
-        NodeRepositoryImpl.bindNotTrashedParameters(
-                getEntityManager().createQuery(COUNT_BY_STATE_AND_PROTECTION_JPQL, Object[].class))
+        getEntityManager()
+            .createQuery(COUNT_BY_STATE_AND_PROTECTION_JPQL, Object[].class)
             .setParameter("now", nowMillis)
-            .setHint("jakarta.persistence.query.timeout", 10_000)
+            .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
             .getSingleResult();
     return List.of(
         new LinkCount(false, false, total(row[0])),
