@@ -53,8 +53,7 @@ class CollaborationLinkServiceTest {
     when(nodes.getNode(NODE_ID)).thenReturn(Optional.of(node));
 
     service =
-        new CollaborationLinkService(
-            links, nodes, shareRepository, mock(ShareCascadeHelper.class));
+        new CollaborationLinkService(links, nodes, shareRepository, mock(ShareCascadeHelper.class));
   }
 
   private Share existingShare(boolean direct, ACL permissions) {

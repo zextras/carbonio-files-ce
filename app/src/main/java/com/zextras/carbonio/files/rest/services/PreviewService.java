@@ -13,8 +13,8 @@ import com.zextras.carbonio.preview.sdk.PreviewResponse;
 import com.zextras.carbonio.preview.sdk.Query;
 import com.zextras.carbonio.preview.sdk.QueryBuilder;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.vavr.control.Try;
 import io.quarkus.runtime.Startup;
+import io.vavr.control.Try;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.text.MessageFormat;
@@ -74,7 +74,8 @@ public class PreviewService {
 
     logger.debug(MessageFormat.format("Image preview query built: {0}", query));
 
-    return Try.of(() -> requests.time("image_preview", () -> previewClient.getPreviewOfImage(query)))
+    return Try.of(
+            () -> requests.time("image_preview", () -> previewClient.getPreviewOfImage(query)))
         .map(response -> mapResponseToBlobResponse(response, nodeId));
   }
 
@@ -90,7 +91,8 @@ public class PreviewService {
 
     logger.debug(MessageFormat.format("Image thumbnail query built: {0}", query));
 
-    return Try.of(() -> requests.time("image_thumbnail", () -> previewClient.getThumbnailOfImage(query)))
+    return Try.of(
+            () -> requests.time("image_thumbnail", () -> previewClient.getThumbnailOfImage(query)))
         .map(response -> mapResponseToBlobResponse(response, nodeId));
   }
 
@@ -115,7 +117,8 @@ public class PreviewService {
 
     logger.debug(MessageFormat.format("Pdf thumbnail query built: {0}", query));
 
-    return Try.of(() -> requests.time("pdf_thumbnail", () -> previewClient.getThumbnailOfPdf(query)))
+    return Try.of(
+            () -> requests.time("pdf_thumbnail", () -> previewClient.getThumbnailOfPdf(query)))
         .map(response -> mapResponseToBlobResponse(response, nodeId));
   }
 
@@ -126,7 +129,9 @@ public class PreviewService {
 
     logger.info(MessageFormat.format("Document preview query built: {0}", query));
 
-    return Try.of(() -> requests.time("document_preview", () -> previewClient.getPreviewOfDocument(query)))
+    return Try.of(
+            () ->
+                requests.time("document_preview", () -> previewClient.getPreviewOfDocument(query)))
         .map(response -> mapResponseToBlobResponse(response, nodeId));
   }
 
@@ -141,7 +146,10 @@ public class PreviewService {
 
     logger.debug(MessageFormat.format("Document thumbnail query built: {0}", query));
 
-    return Try.of(() -> requests.time("document_thumbnail", () -> previewClient.getThumbnailOfDocument(query)))
+    return Try.of(
+            () ->
+                requests.time(
+                    "document_thumbnail", () -> previewClient.getThumbnailOfDocument(query)))
         .map(response -> mapResponseToBlobResponse(response, nodeId));
   }
 

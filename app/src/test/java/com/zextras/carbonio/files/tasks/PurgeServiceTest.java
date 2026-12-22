@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -681,7 +681,8 @@ class PurgeServiceTest {
   void aRunCountsDeletedFailedAndExposesThePendingTombstones() throws Exception {
     givenTombstones(
         List.of(
-            new Tombstone("node-ok", "owner-1", 1L, 1), new Tombstone("node-ko", "owner-1", 1L, 1)));
+            new Tombstone("node-ok", "owner-1", 1L, 1),
+            new Tombstone("node-ko", "owner-1", 1L, 1)));
     List<BulkDeleteResponseItem> rejected = List.of(failedItem("node-ko"));
     when(filestore.bulkDelete(eq(IdentifierType.files), eq("owner-1"), anyList()))
         .thenReturn(rejected);

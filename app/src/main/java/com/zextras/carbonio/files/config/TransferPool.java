@@ -5,12 +5,12 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.quarkus.extensions.bootstrap.CarbonioServiceConfig;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.jvm.ExecutorServiceMetrics;
 import io.quarkus.runtime.Startup;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;

@@ -16,9 +16,9 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Times every call to the storage as {@code carbonio.files.dependency.requests{dependency=storage}}.
- * A download is timed until the stream is open, not until it has been read; a liveness check that
- * answers {@code ERROR} counts as an error.
+ * Times every call to the storage as {@code
+ * carbonio.files.dependency.requests{dependency=storage}}. A download is timed until the stream is
+ * open, not until it has been read; a liveness check that answers {@code ERROR} counts as an error.
  */
 public final class MeteredFilestore implements Filestore {
 

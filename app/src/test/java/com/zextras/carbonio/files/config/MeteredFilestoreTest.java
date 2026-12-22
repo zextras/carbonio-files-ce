@@ -29,7 +29,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class MeteredFilestoreTest {
 
-  private static final FilesIdentifier ID = FilesIdentifier.of(
+  private static final FilesIdentifier ID =
+      FilesIdentifier.of(
           "11111111-1111-1111-1111-111111111111", 1, "22222222-2222-2222-2222-222222222222");
 
   private Filestore delegate;
@@ -92,7 +93,8 @@ class MeteredFilestoreTest {
     when(delegate.uploadPost(any(), any(), anyLong())).thenReturn(response);
     when(delegate.uploadPut(any(), any(), anyLong())).thenThrow(new RuntimeException("boom"));
 
-    assertThat(filestore.uploadPost(ID, new ByteArrayInputStream(new byte[0]), 0)).isSameAs(response);
+    assertThat(filestore.uploadPost(ID, new ByteArrayInputStream(new byte[0]), 0))
+        .isSameAs(response);
     assertThatThrownBy(() -> filestore.uploadPut(ID, new ByteArrayInputStream(new byte[0]), 0))
         .isInstanceOf(RuntimeException.class);
 
