@@ -194,7 +194,7 @@ SPDX-License-Identifier: AGPL-3.0-only
     <dependency>
       <groupId>com.zextras.carbonio.message-broker</groupId>
       <artifactId>carbonio-message-broker-sdk</artifactId>
-      <version>1.1.18</version>
+      <version>1.1.21</version>
       <exclusions>
         <exclusion>
           <groupId>ch.qos.logback</groupId>
@@ -305,7 +305,7 @@ SPDX-License-Identifier: AGPL-3.0-only
     <dependency>
       <groupId>org.wiremock</groupId>
       <artifactId>wiremock</artifactId>
-      <version>3.13.2</version>
+      <version>3.13.3</version>
       <scope>test</scope>
     </dependency>
     <!--
