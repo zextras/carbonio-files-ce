@@ -186,8 +186,7 @@ class FilesUsageGaugesTest {
         .isEqualTo(bytesBefore + 1150);
     Assertions.assertThat(suppliers.value("carbonio.usage.files.owners").longValue())
         .isEqualTo(ownersBefore + 2);
-    Assertions.assertThat(
-            suppliers.value("carbonio.usage.files.active.users.last30d").longValue())
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.active.users.last30d").longValue())
         .isEqualTo(activeBefore + 1);
     Map<Map<String, String>, Long> shares = suppliers.rowsByTags("carbonio.usage.files.shares");
     Assertions.assertThat(shares).hasSize(8);
@@ -293,8 +292,7 @@ class FilesUsageGaugesTest {
     usageGauges.define(suppliers);
     Assertions.assertThat(suppliers.value("carbonio.usage.files.owners").longValue())
         .isEqualTo(oldOwners);
-    Assertions.assertThat(
-            suppliers.value("carbonio.usage.files.active.users.last30d").longValue())
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.active.users.last30d").longValue())
         .isEqualTo(oldWriters);
     Map<Map<String, String>, Long> links =
         suppliers.rowsByTags("carbonio.usage.files.public.links");
