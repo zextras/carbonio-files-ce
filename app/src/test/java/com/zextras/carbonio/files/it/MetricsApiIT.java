@@ -150,7 +150,9 @@ class MetricsApiIT extends AbstractFilesIT {
                     line, "carbonio_usage_files_nodes", "type=\"folder\"", "state=\"trashed\""))
         .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
         .anyMatch(line -> line.startsWith("carbonio_usage_files_owners{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_writers_last30d{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last1d{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last7d{"))
+        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last30d{"))
         .anyMatch(
             line ->
                 isSeries(

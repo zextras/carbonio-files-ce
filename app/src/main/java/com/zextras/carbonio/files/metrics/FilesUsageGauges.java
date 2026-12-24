@@ -41,7 +41,7 @@ public class FilesUsageGauges implements UsageMetrics {
     EXPIRED
   }
 
-  private static final long ACTIVE_WINDOW_MILLIS = Duration.ofDays(30).toMillis();
+  private static final List<Integer> ACTIVE_WINDOW_DAYS = List.of(1, 7, 30);
   private static final Map<Short, SharePermission> PERMISSIONS = permissionsByRights();
 
   private final NodeRepository nodeRepository;
@@ -88,15 +88,20 @@ public class FilesUsageGauges implements UsageMetrics {
         .description(
             "Bytes of all stored file versions, trashed nodes and closed accounts included")
         .baseUnit("bytes")
-        .value(() -> transactions.inNewTransaction(fileVersionRepository::sumSizes));
+        .value(() -> transactions.inUsageTransaction(fileVersionRepository::sumSizes));
     gauges
         .gauge("carbonio.usage.files.owners")
         .description("Distinct owners of at least one visible file (not hidden, not trashed)")
-        .value(() -> transactions.inNewTransaction(nodeRepository::countFileOwners));
-    gauges
-        .gauge("carbonio.usage.files.active.writers.last30d")
-        .description("Distinct users who wrote a file version in the last 30 days")
-        .value(this::activeWriters);
+        .value(() -> transactions.inUsageTransaction(nodeRepository::countFileOwners));
+    for (int days : ACTIVE_WINDOW_DAYS) {
+      gauges
+          .gauge("carbonio.usage.files.active.users.last" + days + "d")
+          .description(
+              "Active users: distinct users who wrote a file version in the last "
+                  + days
+                  + (days == 1 ? " day" : " days"))
+          .value(() -> activeUsers(days));
+    }
     gauges
         .multiGauge("carbonio.usage.files.shares")
         .description(
@@ -115,7 +120,7 @@ public class FilesUsageGauges implements UsageMetrics {
 
   private Map<Tags, Long> nodesByTypeAndState() {
     List<NodeRepository.NodeCount> counts =
-        transactions.inNewTransaction(nodeRepository::countByTypeAndState);
+        transactions.inUsageTransaction(nodeRepository::countByTypeAndState);
     Map<Tags, Long> rows = new LinkedHashMap<>();
     for (NodeType type : NodeType.values()) {
       if (type != NodeType.ROOT) {
@@ -134,14 +139,14 @@ public class FilesUsageGauges implements UsageMetrics {
     return rows;
   }
 
-  private long activeWriters() {
-    long since = System.currentTimeMillis() - ACTIVE_WINDOW_MILLIS;
-    return transactions.inNewTransaction(() -> fileVersionRepository.countEditorsSince(since));
+  private long activeUsers(int days) {
+    long since = System.currentTimeMillis() - Duration.ofDays(days).toMillis();
+    return transactions.inUsageTransaction(() -> fileVersionRepository.countEditorsSince(since));
   }
 
   private Map<Tags, Long> sharesByLabels() {
     List<ShareRepository.ShareCount> counts =
-        transactions.inNewTransaction(shareRepository::countDirectByRightsAndOrigin);
+        transactions.inUsageTransaction(shareRepository::countDirectByRightsAndOrigin);
     Map<Tags, Long> byLabels = new LinkedHashMap<>();
     for (SharePermission permission : PERMISSIONS.values()) {
       for (ShareOrigin origin : ShareOrigin.values()) {
@@ -164,7 +169,7 @@ public class FilesUsageGauges implements UsageMetrics {
   private Map<Tags, Long> linksByLabels() {
     long now = System.currentTimeMillis();
     List<LinkRepository.LinkCount> counts =
-        transactions.inNewTransaction(() -> linkRepository.countByStateAndProtection(now));
+        transactions.inUsageTransaction(() -> linkRepository.countByStateAndProtection(now));
     Map<Tags, Long> byLabels = new LinkedHashMap<>();
     for (LinkState state : LinkState.values()) {
       for (boolean protectedByCode : List.of(false, true)) {

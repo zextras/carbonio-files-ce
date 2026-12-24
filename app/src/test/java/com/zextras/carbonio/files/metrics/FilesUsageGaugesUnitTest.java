@@ -37,7 +37,7 @@ class FilesUsageGaugesUnitTest {
           linkRepository,
           new Transactions() {
             @Override
-            public <T> T inNewTransaction(Callable<T> work) {
+            public <T> T inUsageTransaction(Callable<T> work) {
               try {
                 return work.call();
               } catch (Exception e) {
@@ -111,14 +111,18 @@ class FilesUsageGaugesUnitTest {
 
     Assertions.assertThat(gauges.value("carbonio.usage.files.bytes")).isEqualTo(1234L);
     Assertions.assertThat(gauges.value("carbonio.usage.files.owners")).isEqualTo(3L);
-    Assertions.assertThat(gauges.value("carbonio.usage.files.active.writers.last30d"))
-        .isEqualTo(2L);
+    for (String window : List.of("1d", "7d", "30d")) {
+      Assertions.assertThat(gauges.value("carbonio.usage.files.active.users.last" + window))
+          .isEqualTo(2L);
+    }
     Assertions.assertThat(gauges.definitions())
         .containsOnlyKeys(
             "carbonio.usage.files.nodes",
             "carbonio.usage.files.bytes",
             "carbonio.usage.files.owners",
-            "carbonio.usage.files.active.writers.last30d",
+            "carbonio.usage.files.active.users.last1d",
+            "carbonio.usage.files.active.users.last7d",
+            "carbonio.usage.files.active.users.last30d",
             "carbonio.usage.files.shares",
             "carbonio.usage.files.public.links");
   }
