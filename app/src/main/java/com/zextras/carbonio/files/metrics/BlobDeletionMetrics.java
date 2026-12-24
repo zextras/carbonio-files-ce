@@ -30,8 +30,8 @@ public class BlobDeletionMetrics {
   @Inject
   public BlobDeletionMetrics(MeterRegistry registry) {
     this.registry = registry;
-    this.deleted = counter("deleted");
-    this.failed = counter("failed");
+    this.deleted = counter("success");
+    this.failed = counter("failure");
     this.unknown = counter("unknown");
     this.abandoned = counter("abandoned");
   }

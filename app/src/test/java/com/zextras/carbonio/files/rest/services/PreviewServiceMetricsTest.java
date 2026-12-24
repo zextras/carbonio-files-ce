@@ -44,7 +44,7 @@ class PreviewServiceMetricsTest {
   void everyPreviewKindIsRegisteredAtZero() {
     for (String operation : PreviewService.OPERATIONS) {
       assertThat(count(operation, "success")).isZero();
-      assertThat(count(operation, "error")).isZero();
+      assertThat(count(operation, "failure")).isZero();
     }
     assertThat(PreviewService.OPERATIONS).hasSize(6);
   }
@@ -59,8 +59,8 @@ class PreviewServiceMetricsTest {
                 .isFailure())
         .isTrue();
 
-    assertThat(count("pdf_thumbnail", "error")).isEqualTo(1);
+    assertThat(count("pdf_thumbnail", "failure")).isEqualTo(1);
     assertThat(count("pdf_thumbnail", "success")).isZero();
-    assertThat(count("pdf_preview", "error")).isZero();
+    assertThat(count("pdf_preview", "failure")).isZero();
   }
 }

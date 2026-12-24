@@ -671,7 +671,7 @@ class PurgeServiceTest {
 
   @Test
   void theDeletedCountersAreRegisteredAtZeroAndThePendingGaugeIsAbsentBeforeTheFirstRun() {
-    for (String outcome : List.of("deleted", "failed", "unknown", "abandoned")) {
+    for (String outcome : List.of("success", "failure", "unknown", "abandoned")) {
       assertThat(deleted(outcome)).isZero();
     }
     assertThat(pending()).isNull();
@@ -690,8 +690,8 @@ class PurgeServiceTest {
     purgeService.purgeTombstones();
 
     assertThat(pending()).isEqualTo(2.0);
-    assertThat(deleted("deleted")).isEqualTo(1.0);
-    assertThat(deleted("failed")).isEqualTo(1.0);
+    assertThat(deleted("success")).isEqualTo(1.0);
+    assertThat(deleted("failure")).isEqualTo(1.0);
     assertThat(deleted("unknown")).isZero();
     assertThat(deleted("abandoned")).isZero();
   }
@@ -705,8 +705,8 @@ class PurgeServiceTest {
     purgeService.purgeTombstones();
 
     assertThat(deleted("unknown")).isEqualTo(1.0);
-    assertThat(deleted("deleted")).isZero();
-    assertThat(deleted("failed")).isZero();
+    assertThat(deleted("success")).isZero();
+    assertThat(deleted("failure")).isZero();
   }
 
   @Test
@@ -721,9 +721,9 @@ class PurgeServiceTest {
     purgeService.purgeTombstones();
     purgeService.purgeTombstones();
 
-    assertThat(deleted("failed")).isEqualTo(2.0);
+    assertThat(deleted("failure")).isEqualTo(2.0);
     assertThat(deleted("abandoned")).isEqualTo(1.0);
-    assertThat(deleted("deleted")).isZero();
+    assertThat(deleted("success")).isZero();
   }
 
   @Test
@@ -743,8 +743,8 @@ class PurgeServiceTest {
 
     purgeService.purgeTrashedNodes(30);
 
-    assertThat(deleted("deleted")).isGreaterThan(0.0);
-    assertThat(deleted("failed")).isZero();
+    assertThat(deleted("success")).isGreaterThan(0.0);
+    assertThat(deleted("failure")).isZero();
   }
 
   // ------------------------------------------------------------------- purgeExpiredReservations

@@ -27,7 +27,7 @@ public final class DependencyRequests {
     this.registry = registry;
     this.dependency = dependency;
     for (String operation : operations) {
-      for (String outcome : new String[] {"success", "error"}) {
+      for (String outcome : new String[] {"success", "failure"}) {
         timers.put(key(operation, outcome), timer(operation, outcome));
       }
     }
@@ -50,7 +50,7 @@ public final class DependencyRequests {
   }
 
   public void record(String operation, boolean success, long nanos) {
-    String outcome = success ? "success" : "error";
+    String outcome = success ? "success" : "failure";
     timers
         .computeIfAbsent(key(operation, outcome), k -> timer(operation, outcome))
         .record(nanos, TimeUnit.NANOSECONDS);

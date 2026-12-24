@@ -58,7 +58,7 @@ class MeteredFilestoreTest {
   void everyOperationAndOutcomeIsRegisteredBeforeTheFirstCall() {
     for (String operation : MeteredFilestore.OPERATIONS) {
       assertThat(count(operation, "success")).isZero();
-      assertThat(count(operation, "error")).isZero();
+      assertThat(count(operation, "failure")).isZero();
     }
     assertThat(registry.getMeters()).hasSize(MeteredFilestore.OPERATIONS.size() * 2);
     assertThat(registry.get("carbonio.files.dependency.requests").meter().getId().getDescription())
@@ -73,7 +73,7 @@ class MeteredFilestoreTest {
     assertThat(filestore.download(ID)).isSameAs(stream);
 
     assertThat(count("download", "success")).isEqualTo(1);
-    assertThat(count("download", "error")).isZero();
+    assertThat(count("download", "failure")).isZero();
   }
 
   @Test
@@ -83,7 +83,7 @@ class MeteredFilestoreTest {
 
     assertThatThrownBy(() -> filestore.download(ID)).isSameAs(failure);
 
-    assertThat(count("download", "error")).isEqualTo(1);
+    assertThat(count("download", "failure")).isEqualTo(1);
     assertThat(count("download", "success")).isZero();
   }
 
@@ -99,7 +99,7 @@ class MeteredFilestoreTest {
         .isInstanceOf(RuntimeException.class);
 
     assertThat(count("upload", "success")).isEqualTo(1);
-    assertThat(count("upload", "error")).isEqualTo(1);
+    assertThat(count("upload", "failure")).isEqualTo(1);
   }
 
   @Test
@@ -123,7 +123,7 @@ class MeteredFilestoreTest {
 
     assertThat(filestore.checkLiveness()).isEqualTo(Liveness.valueOf(liveness));
 
-    assertThat(count("liveness", liveness.equals("OK") ? "success" : "error")).isEqualTo(1);
-    assertThat(count("liveness", liveness.equals("OK") ? "error" : "success")).isZero();
+    assertThat(count("liveness", liveness.equals("OK") ? "success" : "failure")).isEqualTo(1);
+    assertThat(count("liveness", liveness.equals("OK") ? "failure" : "success")).isZero();
   }
 }

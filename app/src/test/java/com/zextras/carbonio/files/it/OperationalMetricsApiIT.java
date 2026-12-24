@@ -38,7 +38,7 @@ class OperationalMetricsApiIT extends AbstractFilesIT {
 
     for (String operation :
         List.of("upload", "download", "copy", "delete", "bulk_delete", "liveness")) {
-      for (String outcome : List.of("success", "error")) {
+      for (String outcome : List.of("success", "failure")) {
         Assertions.assertThat(body.lines())
             .as("storage %s %s", operation, outcome)
             .anyMatch(line -> isRequests(line, "storage", operation, outcome));
@@ -52,7 +52,7 @@ class OperationalMetricsApiIT extends AbstractFilesIT {
             "pdf_thumbnail",
             "document_preview",
             "document_thumbnail")) {
-      for (String outcome : List.of("success", "error")) {
+      for (String outcome : List.of("success", "failure")) {
         Assertions.assertThat(body.lines())
             .as("preview %s %s", operation, outcome)
             .anyMatch(line -> isRequests(line, "preview", operation, outcome));
@@ -64,7 +64,7 @@ class OperationalMetricsApiIT extends AbstractFilesIT {
   void theBlobDeletionAndTransferPoolSeriesShouldBeExposedFromStartup() {
     String body = scrape();
 
-    for (String outcome : List.of("deleted", "failed", "unknown", "abandoned")) {
+    for (String outcome : List.of("success", "failure", "unknown", "abandoned")) {
       Assertions.assertThat(body.lines())
           .as("blobs deleted %s", outcome)
           .anyMatch(

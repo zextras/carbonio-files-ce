@@ -97,8 +97,8 @@ class BlobLifecycleTest {
 
     blobLifecycle.deleteAndClear("owner", List.of(new BlobKey("n1", 2), new BlobKey("n1", 3)));
 
-    assertThat(count("deleted")).isEqualTo(1.0);
-    assertThat(count("failed")).isEqualTo(1.0);
+    assertThat(count("success")).isEqualTo(1.0);
+    assertThat(count("failure")).isEqualTo(1.0);
     assertThat(count("unknown")).isZero();
     assertThat(count("abandoned")).isZero();
   }
@@ -110,7 +110,7 @@ class BlobLifecycleTest {
     blobLifecycle.deleteAndClear("owner", List.of(new BlobKey("n1", 1), new BlobKey("n1", 2)));
 
     assertThat(count("unknown")).isEqualTo(2.0);
-    assertThat(count("deleted")).isZero();
+    assertThat(count("success")).isZero();
   }
 
   @Test
