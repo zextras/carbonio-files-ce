@@ -106,6 +106,7 @@ class AncestorRewriteApiIT extends AbstractFilesIT {
   }
 
   private static Map<String, Long> timestamps(Tree tree) throws SQLException {
+    backdateNodes(tree.chains.keySet());
     Map<String, Long> result = new LinkedHashMap<>();
     for (String id : tree.chains.keySet()) {
       result.put(id, row(id).updatedAt());
@@ -149,12 +150,10 @@ class AncestorRewriteApiIT extends AbstractFilesIT {
   }
 
   private static void trash(String... ids) {
-    tickClock();
     mutate("trashNodes", ids, null);
   }
 
   private static void restore(String... ids) {
-    tickClock();
     Response response =
         graphql(
             GraphqlCommandBuilder.aMutationBuilder("restoreNodes")
@@ -167,7 +166,6 @@ class AncestorRewriteApiIT extends AbstractFilesIT {
   }
 
   private static void move(String destination, String... ids) {
-    tickClock();
     mutate("moveNodes", ids, destination);
   }
 
@@ -242,6 +240,7 @@ class AncestorRewriteApiIT extends AbstractFilesIT {
     Assertions.assertThat(row(subChild).ancestors()).isEqualTo(TRASH_ROOT + "," + sub);
 
     Map<String, Long> before = new LinkedHashMap<>();
+    backdateNodes(expected.keySet());
     for (String id : expected.keySet()) {
       before.put(id, row(id).updatedAt());
     }

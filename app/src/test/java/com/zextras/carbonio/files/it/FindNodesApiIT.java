@@ -94,17 +94,14 @@ class FindNodesApiIT extends AbstractFilesIT {
   /** Seeds folderA, folderB, aaa.txt, bbb.txt, ccc.txt (in that order) and returns their ids. */
   private String[] seedFiveMixedNodes() {
     String folderAId = seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String folderBId = seedFolder("folderB", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String aaaId =
         seedFile("aaa.txt", LOCAL_ROOT, "a".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String bbbId =
         seedFile("bbb.txt", LOCAL_ROOT, "b".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String cccId =
         seedFile("ccc.txt", LOCAL_ROOT, "c".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
+    stampNodes(folderAId, folderBId, aaaId, bbbId, cccId);
     return new String[] {folderAId, folderBId, aaaId, bbbId, cccId};
   }
 
@@ -207,14 +204,11 @@ class FindNodesApiIT extends AbstractFilesIT {
   /** Seeds 2 folders (size 0) and 3 files of size 0/1/2 bytes and returns their ids. */
   private String[] seedNodesWithDistinctSizes() {
     String folder1Id = seedFolder("folder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String folder2Id = seedFolder("folder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String file0Id = seedFile("fake.txt", LOCAL_ROOT, new byte[0], REQUESTER_COOKIE);
-    tickClock();
     String file1Id = seedFile("fake.txt", LOCAL_ROOT, new byte[1], REQUESTER_COOKIE);
-    tickClock();
     String file2Id = seedFile("fake.txt", LOCAL_ROOT, new byte[2], REQUESTER_COOKIE);
+    stampNodes(folder1Id, folder2Id, file0Id, file1Id, file2Id);
     return new String[] {folder1Id, folder2Id, file0Id, file1Id, file2Id};
   }
 

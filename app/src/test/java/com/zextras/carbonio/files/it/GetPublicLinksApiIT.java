@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * {@code com.zextras.carbonio.files.acceptance.GetPublicLinksApiIT} rewritten as an out-of-process
  * {@code @QuarkusIntegrationTest} on {@link AbstractFilesIT}. All 9 methods and their assertions
  * are preserved verbatim; only the seeding mechanism (API calls capturing server-generated ids —
- * {@link #tickClock()} replaces the seam's {@code Thread.sleep(500)} between the two links so their
+ * {@link #stampLinks} replaces the seam's {@code Thread.sleep(500)} between the two links so their
  * {@code created_at} timestamps differ; one method still needs {@link #seedLinkRawJdbc} — see its
  * javadoc — for a legacy 8-char {@code public_id} pre-state, which {@code createLink} can no longer
  * produce (it always generates a random 50-char {@code publicId}); fixed token {@code
@@ -80,9 +80,8 @@ class GetPublicLinksApiIT extends AbstractFilesIT {
     String nodeId =
         seedFile("file.txt", LOCAL_ROOT, "content".getBytes(StandardCharsets.UTF_8), OWNER_COOKIE);
     Map<String, Object> firstLink = createLink(nodeId, 5, "super-description", null, OWNER_COOKIE);
-    // Distinct creation timestamps are required for a deterministic descending sort.
-    tickClock();
     Map<String, Object> secondLink = createLink(nodeId, null, null, null, OWNER_COOKIE);
+    stampLinks((String) firstLink.get("id"), (String) secondLink.get("id"));
 
     // When
     List<Map<String, Object>> publicLinks =
