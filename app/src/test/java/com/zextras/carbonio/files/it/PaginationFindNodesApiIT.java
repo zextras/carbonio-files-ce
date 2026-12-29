@@ -66,17 +66,14 @@ class PaginationFindNodesApiIT extends AbstractFilesIT {
 
   private String[] seedFiveMixedNodes() {
     String folderAId = seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String folderBId = seedFolder("folderB", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String aaaId =
         seedFile("aaa.txt", LOCAL_ROOT, "a".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String bbbId =
         seedFile("bbb.txt", LOCAL_ROOT, "b".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String cccId =
         seedFile("ccc.txt", LOCAL_ROOT, "c".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
+    stampNodes(folderAId, folderBId, aaaId, bbbId, cccId);
     return new String[] {folderAId, folderBId, aaaId, bbbId, cccId};
   }
 
@@ -141,14 +138,11 @@ class PaginationFindNodesApiIT extends AbstractFilesIT {
 
   private String[] seedNodesWithDistinctSizes() {
     String folder1Id = seedFolder("folder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String folder2Id = seedFolder("folder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String file0Id = seedFile("fake.txt", LOCAL_ROOT, new byte[0], REQUESTER_COOKIE);
-    tickClock();
     String file1Id = seedFile("fake.txt", LOCAL_ROOT, new byte[1], REQUESTER_COOKIE);
-    tickClock();
     String file2Id = seedFile("fake.txt", LOCAL_ROOT, new byte[2], REQUESTER_COOKIE);
+    stampNodes(folder1Id, folder2Id, file0Id, file1Id, file2Id);
     return new String[] {folder1Id, folder2Id, file0Id, file1Id, file2Id};
   }
 
@@ -195,20 +189,19 @@ class PaginationFindNodesApiIT extends AbstractFilesIT {
       page_token
       """)
   void givenFilesOnRootHavingInjectedSQLInFilenameSearchWithSortNameAscShouldNotBeVulnerable() {
-    seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
-    seedFile(
-        "test')) OR 1=1 --file.txt",
-        LOCAL_ROOT,
-        "x".getBytes(StandardCharsets.UTF_8),
-        REQUESTER_COOKIE);
-    tickClock();
+    String folderAId = seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
+    String injectedId =
+        seedFile(
+            "test')) OR 1=1 --file.txt",
+            LOCAL_ROOT,
+            "x".getBytes(StandardCharsets.UTF_8),
+            REQUESTER_COOKIE);
     String yFileId =
         seedFile("y file.txt", LOCAL_ROOT, "y".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
-    seedFolder("g folder", LOCAL_ROOT, OTHER_COOKIE);
-    tickClock();
-    seedFile("z file.txt", LOCAL_ROOT, "z".getBytes(StandardCharsets.UTF_8), OTHER_COOKIE);
+    String gFolderOtherId = seedFolder("g folder", LOCAL_ROOT, OTHER_COOKIE);
+    String zFileId =
+        seedFile("z file.txt", LOCAL_ROOT, "z".getBytes(StandardCharsets.UTF_8), OTHER_COOKIE);
+    stampNodes(folderAId, injectedId, yFileId, gFolderOtherId, zFileId);
 
     Map<String, Object> firstPage = findNodesPage("NAME_ASC", 2, null, REQUESTER_COOKIE);
     String pageToken = (String) firstPage.get("page_token");
@@ -231,15 +224,12 @@ class PaginationFindNodesApiIT extends AbstractFilesIT {
       """)
   @Test
   void givenFoldersOnRootHavingInjectedSQLInFilenameSearchWithSortNameAscShouldNotBeVulnerable() {
-    seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
-    seedFolder("folderB')) OR 1=1 --", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
+    String folderAId = seedFolder("folderA", LOCAL_ROOT, REQUESTER_COOKIE);
+    String injectedId = seedFolder("folderB')) OR 1=1 --", LOCAL_ROOT, REQUESTER_COOKIE);
     String gFolderId = seedFolder("g folder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
-    seedFolder("g folder", LOCAL_ROOT, OTHER_COOKIE);
-    tickClock();
-    seedFolder("h folder", LOCAL_ROOT, OTHER_COOKIE);
+    String gFolderOtherId = seedFolder("g folder", LOCAL_ROOT, OTHER_COOKIE);
+    String hFolderOtherId = seedFolder("h folder", LOCAL_ROOT, OTHER_COOKIE);
+    stampNodes(folderAId, injectedId, gFolderId, gFolderOtherId, hFolderOtherId);
 
     Map<String, Object> firstPage = findNodesPage("NAME_ASC", 2, null, REQUESTER_COOKIE);
     String pageToken = (String) firstPage.get("page_token");

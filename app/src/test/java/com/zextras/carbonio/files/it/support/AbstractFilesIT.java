@@ -36,6 +36,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -90,6 +92,8 @@ import org.junit.jupiter.api.AfterEach;
 @QuarkusIntegrationTest
 @WithTestResource(FilesStackTestResource.class)
 public abstract class AbstractFilesIT {
+
+  protected static final String PROMETHEUS_TEXT = "text/plain;version=0.0.4";
 
   /**
    * The fixed root-folder pseudo-id accepted by {@code createFolder}/{@code upload}'s ParentId
@@ -327,81 +331,6 @@ public abstract class AbstractFilesIT {
         .contentType("application/json")
         .body(TestUtils.queryPayload(query))
         .post("/graphql/");
-  }
-
-  // ------------------------------------------------------------------- runtime app-config (live
-  // KV)
-
-  /**
-   * Cookie for the config read-back: the fixed {@link FilesStackTestResource#AUTH_TOKEN} user,
-   * always registered at boot as an ACTIVE/INTERNAL/files-enabled account, so {@link
-   * #awaitApplicationConfig} never depends on a subclass's own token fixtures.
-   */
-  private static final String CONFIG_READBACK_COOKIE =
-      "ZM_AUTH_TOKEN=" + FilesStackTestResource.AUTH_TOKEN;
-
-  /**
-   * Publishes a runtime {@code application-config.<dashKey>} value via the shared Consul WireMock
-   * and blocks until the launched app reflects it (see {@link #awaitApplicationConfig}). This is
-   * how a config-variant scenario (an upload/download/version cap) is expressed on the ONE shared
-   * launched app instead of via a class-restricted {@code @WithTestResource} that forces an app
-   * restart. The {@code dashKey} is the dash-shaped own-service key ({@code
-   * max-uploadable-size-in-mb}, …), i.e. the same {@code name} {@code getConfigs} reports. Pair
-   * with {@link #clearApplicationConfigOverrides} in an {@code @AfterEach} to restore the default.
-   */
-  protected static void setApplicationConfig(String dashKey, String value) {
-    FilesStackTestResource.setApplicationConfigOverride(dashKey, value);
-    awaitApplicationConfig(dashKey, value);
-  }
-
-  /**
-   * Drops all runtime overrides published by {@link #setApplicationConfig} and blocks until {@code
-   * dashKey} has reverted to {@code expectedDefault} — {@code null} for the size caps (absence =
-   * "no limit"), or the string default for keys that have one ({@code max-number-of-versions} →
-   * {@code "30"}). Call from {@code @AfterEach} so a cap never leaks into the next test on the
-   * shared app.
-   */
-  protected static void clearApplicationConfig(String dashKey, String expectedDefault) {
-    FilesStackTestResource.clearApplicationConfigOverrides();
-    awaitApplicationConfig(dashKey, expectedDefault);
-  }
-
-  /**
-   * Polls the live {@code getConfigs} query until config {@code name} reads {@code expected}
-   * ({@code null} = absent / "no limit"), giving a DETERMINISTIC wait for a runtime Consul-KV
-   * change to propagate through the app's {@code ConsulKvWatcher} — no arbitrary {@code sleep}. The
-   * poll cadence is the HTTP round-trip itself. Fails if the value is not reached within the
-   * timeout.
-   */
-  protected static void awaitApplicationConfig(String name, String expected) {
-    long deadline = System.currentTimeMillis() + 15_000;
-    String last = "<unread>";
-    while (System.currentTimeMillis() < deadline) {
-      Response response = graphql("query { getConfigs { name value } }", CONFIG_READBACK_COOKIE);
-      if (response.getStatusCode() == 200) {
-        List<Map<String, Object>> configs =
-            TestUtils.jsonResponseToList(response.getBody().asString(), "getConfigs");
-        if (configs != null) {
-          last = null;
-          for (Map<String, Object> config : configs) {
-            if (name.equals(config.get("name"))) {
-              last = (String) config.get("value");
-            }
-          }
-          if (expected == null ? last == null : expected.equals(last)) {
-            return;
-          }
-        }
-      }
-    }
-    throw new AssertionError(
-        "getConfigs['"
-            + name
-            + "'] did not reach '"
-            + expected
-            + "' (last='"
-            + last
-            + "') in time");
   }
 
   /**
@@ -802,16 +731,101 @@ public abstract class AbstractFilesIT {
             });
   }
 
+  private static final AtomicLong LAST_RAW_SEED_STAMP = new AtomicLong();
+
   /**
-   * Waits until the system clock advances by at least 1ms. Ports {@code
-   * DatabasePopulator#delay()}'s rationale verbatim: consecutive API-seeding calls must land on
-   * distinct {@code creation_timestamp}/{@code updated_timestamp} millis for time-ordering
-   * assertions (sort-by-updated-at, pagination-by-time) to be deterministic.
+   * Timestamp for a raw-JDBC seed: strictly greater than the previous raw seed's and a few seconds
+   * in the past, so whatever the API creates next is dated strictly later.
    */
-  protected static void tickClock() {
-    long start = System.currentTimeMillis();
-    while (System.currentTimeMillis() == start) {
-      Thread.onSpinWait();
+  private static long rawSeedStamp() {
+    return LAST_RAW_SEED_STAMP.updateAndGet(
+        last -> Math.max(last + 1, System.currentTimeMillis() - 10_000));
+  }
+
+  private static final long STAMP_BASE = 1_700_000_000_000L;
+  private static final long STAMP_STEP = 1_000L;
+  private static final long LONG_AGO = 1_000L;
+
+  /**
+   * Gives the nodes strictly increasing creation and update timestamps in the order passed, so
+   * time-ordered assertions never depend on how far apart the API-seeding calls landed.
+   */
+  protected static void stampNodes(String... nodeIdsInOrder) {
+    try (Connection connection = jdbcConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "UPDATE node SET creation_timestamp = ?, updated_timestamp = ? WHERE node_id ="
+                    + " ?")) {
+      for (int i = 0; i < nodeIdsInOrder.length; i++) {
+        long stamp = STAMP_BASE + i * STAMP_STEP;
+        statement.setLong(1, stamp);
+        statement.setLong(2, stamp);
+        statement.setString(3, nodeIdsInOrder[i]);
+        requireOneRow(statement.executeUpdate());
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static void requireOneRow(int updated) {
+    if (updated != 1) {
+      throw new IllegalStateException("Expected one row to be updated, got " + updated);
+    }
+  }
+
+  /** Same as {@link #stampNodes} for the shares of one node, one target after the other. */
+  protected static void stampShares(String nodeId, String... targetIdsInOrder) {
+    try (Connection connection = jdbcConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "UPDATE share SET timestamp = ? WHERE node_id = ? AND target_uuid = ?")) {
+      for (int i = 0; i < targetIdsInOrder.length; i++) {
+        statement.setLong(1, STAMP_BASE + i * STAMP_STEP);
+        statement.setString(2, nodeId);
+        statement.setString(3, targetIdsInOrder[i]);
+        requireOneRow(statement.executeUpdate());
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Same as {@link #stampNodes} for public links, identified by their link id. */
+  protected static void stampLinks(String... linkIdsInOrder) {
+    try (Connection connection = jdbcConnection();
+        PreparedStatement statement =
+            connection.prepareStatement("UPDATE link SET created_at = ? WHERE id = ?")) {
+      for (int i = 0; i < linkIdsInOrder.length; i++) {
+        statement.setLong(1, STAMP_BASE + i * STAMP_STEP);
+        statement.setString(2, linkIdsInOrder[i]);
+        requireOneRow(statement.executeUpdate());
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * Dates the nodes and their versions long ago, so that whatever the API does to them next is
+   * dated strictly later.
+   */
+  protected static void backdateNodes(Collection<String> nodeIds) {
+    try (Connection connection = jdbcConnection();
+        PreparedStatement node =
+            connection.prepareStatement("UPDATE node SET updated_timestamp = ? WHERE node_id = ?");
+        PreparedStatement revision =
+            connection.prepareStatement("UPDATE revision SET timestamp = ? WHERE node_id = ?")) {
+      for (String nodeId : nodeIds) {
+        node.setLong(1, LONG_AGO);
+        node.setString(2, nodeId);
+        requireOneRow(node.executeUpdate());
+        revision.setLong(1, LONG_AGO);
+        revision.setString(2, nodeId);
+        revision.executeUpdate();
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -845,7 +859,7 @@ public abstract class AbstractFilesIT {
       long size,
       String mimeType)
       throws SQLException {
-    long now = System.currentTimeMillis();
+    long now = rawSeedStamp();
     boolean isFolderLike = type == NodeType.FOLDER || type == NodeType.ROOT;
     short nodeCategory = type == NodeType.ROOT ? (short) 0 : isFolderLike ? (short) 1 : (short) 2;
 
@@ -890,7 +904,6 @@ public abstract class AbstractFilesIT {
         }
       }
     }
-    tickClock();
   }
 
   /**
@@ -912,7 +925,7 @@ public abstract class AbstractFilesIT {
    */
   protected static void seedVersionRawJdbc(
       String nodeId, int version, String mimeType, long size, String editorId) throws SQLException {
-    long now = System.currentTimeMillis();
+    long now = rawSeedStamp();
     try (Connection connection = jdbcConnection()) {
       try (PreparedStatement revision =
           connection.prepareStatement(
@@ -939,7 +952,6 @@ public abstract class AbstractFilesIT {
         node.executeUpdate();
       }
     }
-    tickClock();
   }
 
   /**
@@ -1015,7 +1027,7 @@ public abstract class AbstractFilesIT {
       statement.setString(1, linkId);
       statement.setString(2, nodeId);
       statement.setString(3, publicId);
-      statement.setLong(4, System.currentTimeMillis());
+      statement.setLong(4, rawSeedStamp());
       if (expiresAt != null) {
         statement.setLong(5, expiresAt);
       } else {
@@ -1033,7 +1045,6 @@ public abstract class AbstractFilesIT {
       }
       statement.executeUpdate();
     }
-    tickClock();
   }
 
   // ------------------------------------------------------------------------------ page tokens

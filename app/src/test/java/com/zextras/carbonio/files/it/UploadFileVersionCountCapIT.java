@@ -5,8 +5,12 @@
 package com.zextras.carbonio.files.it;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zextras.carbonio.files.AppConfigTestResource;
 import com.zextras.carbonio.files.FilesStackTestResource;
 import com.zextras.carbonio.files.it.support.AbstractFilesIT;
+import io.quarkus.test.common.ResourceArg;
+import io.quarkus.test.common.TestResourceScope;
+import io.quarkus.test.common.WithTestResource;
 import io.restassured.response.Response;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -17,18 +21,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * Config-split sibling of {@link UploadFileVersionApiIT} (Batch D / D3): carries the THREE
  * scenarios that need {@code application-config.max-number-of-versions} capped to {@code 2}
- * (published at runtime via setApplicationConfig on the shared stack). See {@link
- * UploadFileVersionApiIT}'s javadoc for the full split mapping (5 base + 1 in {@link
- * UploadFileVersionSizeCapIT} + 3 here = 9).
+ * (applied at launch through AppConfigTestResource). See {@link UploadFileVersionApiIT}'s javadoc
+ * for the full split mapping (5 base + 1 in {@link UploadFileVersionSizeCapIT} + 3 here = 9).
  */
+@WithTestResource(
+    value = AppConfigTestResource.class,
+    initArgs = @ResourceArg(name = "max-number-of-versions", value = "2"),
+    scope = TestResourceScope.RESTRICTED_TO_CLASS)
 class UploadFileVersionCountCapIT extends AbstractFilesIT {
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -41,21 +46,9 @@ class UploadFileVersionCountCapIT extends AbstractFilesIT {
     FilesStackTestResource.getUserManagementService().registerToken("fake-token", REQUESTER_ID);
   }
 
-  private static final String MAX_NUMBER_OF_VERSIONS = "max-number-of-versions";
-
-  @BeforeEach
-  void capVersionsToTwo() {
-    setApplicationConfig(MAX_NUMBER_OF_VERSIONS, "2");
-  }
-
-  @AfterEach
-  void restoreVersionCap() {
-    clearApplicationConfig(MAX_NUMBER_OF_VERSIONS, "30");
-  }
-
   @Test
   void givenTheVersionCapIsExceededUploadVersionShouldReturn405() throws Exception {
-    // Given — cap = 2 (max-number-of-versions=2, set in @BeforeEach), node already has 3 versions
+    // Given — cap = 2 (max-number-of-versions=2, applied at launch), node already has 3 versions
     // (3 > 2).
     // NOTE: v2/v3 are seeded via RAW JDBC (seedVersionRawJdbc), NOT the seedVersion API helper:
     // with the cap ACTIVELY enforced for this whole class, BlobService#uploadFileVersion evicts

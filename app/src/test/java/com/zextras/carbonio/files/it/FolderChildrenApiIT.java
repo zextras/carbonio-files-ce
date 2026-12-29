@@ -131,15 +131,13 @@ class FolderChildrenApiIT extends AbstractFilesIT {
   void givenMoreChildrenThanTheLimitChildrenShouldPaginateViaPageToken() {
     // Given — folder F2 owned by the requester, with 3 children, page size 2
     String folderId = seedFolder("F2", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String aId =
         seedFile("aaa.txt", folderId, "a".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String bId =
         seedFile("bbb.txt", folderId, "b".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String cId =
         seedFile("ccc.txt", folderId, "c".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
+    stampNodes(folderId, aId, bId, cId);
 
     // When — first page
     Map<String, Object> firstPage = childrenPage(folderId, 2, null, REQUESTER_COOKIE);

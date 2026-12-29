@@ -5,6 +5,8 @@
 package com.zextras.carbonio.files.graphql;
 
 import com.zextras.carbonio.files.config.TransferPool;
+import com.zextras.carbonio.quarkus.extensions.metrics.core.UnexpectedExceptions;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.security.AuthenticationException;
@@ -65,6 +67,7 @@ public class GraphQLExecutionRoute {
 
   @Inject CurrentIdentityAssociation identityAssociation;
   @Inject CurrentVertxRequest currentVertxRequest;
+  @Inject MeterRegistry meterRegistry;
 
   @ConfigProperty(name = "carbonio.files.graphql.heartbeat-interval", defaultValue = "10s")
   Duration heartbeatInterval;
@@ -96,7 +99,7 @@ public class GraphQLExecutionRoute {
         .post("/graphql")
         .order(-198)
         .blockingHandler(handler, false)
-        .failureHandler(GraphQLExecutionRoute::endWithoutBody);
+        .failureHandler(ctx -> endWithoutBody(ctx, meterRegistry));
   }
 
   // Long blob operations run entirely on a transfer thread, never on a worker. A full pool answers
@@ -127,7 +130,7 @@ public class GraphQLExecutionRoute {
   private record LongBlobOperation(JsonObject input, String contentType, Charset charset) {}
 
   // The UI cannot decode QuarkusErrorHandler's JSON body; it still logs the failure.
-  private static void endWithoutBody(RoutingContext ctx) {
+  static void endWithoutBody(RoutingContext ctx, MeterRegistry meterRegistry) {
     Throwable failure = ctx.failure();
     Throwable cause = unwrapCompletion(failure);
     boolean answeredByQuarkus =
@@ -141,6 +144,7 @@ public class GraphQLExecutionRoute {
       return;
     }
     if (failure != null && !answeredByQuarkus && !ctx.response().headWritten()) {
+      UnexpectedExceptions.record(meterRegistry, "graphql", null, cause);
       ctx.response().setStatusCode(ctx.statusCode()).end();
     }
     ctx.next();

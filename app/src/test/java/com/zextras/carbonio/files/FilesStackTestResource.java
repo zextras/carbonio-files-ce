@@ -96,13 +96,10 @@ public class FilesStackTestResource implements QuarkusTestResourceLifecycleManag
   private static MockStoragesService storagesService;
 
   /**
-   * Runtime {@code application-config.*} overrides layered on top of the base Consul KV recurse,
-   * keyed by RAW KV path ({@code carbonio-files/<dash-key>}). Lets an out-of-process
-   * {@code @QuarkusIntegrationTest} vary a live-read config value (e.g. an upload/download/version
-   * cap) WITHOUT relaunching the app: the change is published on the shared Consul WireMock and the
-   * app's {@code ConsulKvWatcher} picks it up into the live snapshot on its next poll. Replaces the
-   * per-class {@code @WithTestResource(..., RESTRICTED_TO_CLASS)} cap resources that forced a full
-   * app restart per class.
+   * {@code application-config.*} overrides layered on top of the base Consul KV recurse, keyed by
+   * RAW KV path ({@code carbonio-files/<dash-key>}). They are meant to be in place before the app
+   * launches (see {@link AppConfigTestResource}): the app reads them at boot, so no test has to
+   * wait for the live config to change.
    */
   private static final Map<String, String> appConfigOverrides = new ConcurrentHashMap<>();
 
@@ -304,15 +301,10 @@ public class FilesStackTestResource implements QuarkusTestResourceLifecycleManag
   }
 
   /**
-   * Publishes (or updates) a runtime {@code application-config.<dashKey>} value on the shared
-   * Consul WireMock by re-serving the root {@code /v1/kv/?recurse} with the base credentials PLUS
-   * all current overrides, at a higher priority than the baseline stub. The app's {@code
-   * ConsulKvWatcher} observes the changed recurse body on its next poll and swaps it into the live
-   * {@code GlobalConfigSnapshot}, so a subsequent live read (e.g. {@code
-   * FilesConfig#getMaxUploadableFileSizeInMb}) returns the new value with NO app restart. Callers
-   * should wait for the change to be observable (see {@code
-   * AbstractFilesIT#awaitApplicationConfig}) before asserting, since propagation is one watcher
-   * poll away.
+   * Publishes an {@code application-config.<dashKey>} value on the shared Consul WireMock by
+   * re-serving the root {@code /v1/kv/?recurse} with the base credentials PLUS all current
+   * overrides, at a higher priority than the baseline stub. Call it before the app launches: an app
+   * that is already running only sees the change on its next watcher poll.
    */
   public static synchronized void setApplicationConfigOverride(String dashKey, String value) {
     appConfigOverrides.put("carbonio-files/" + dashKey, value);

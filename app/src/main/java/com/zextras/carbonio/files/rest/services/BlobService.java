@@ -32,6 +32,9 @@ import com.zextras.carbonio.files.exceptions.FileTypeMismatchException;
 import com.zextras.carbonio.files.exceptions.MaxNumberOfFileVersionsException;
 import com.zextras.carbonio.files.exceptions.OverwriteInProgressException;
 import com.zextras.carbonio.files.exceptions.ZipGenerationException;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadKind;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadSource;
 import com.zextras.carbonio.files.rest.services.OverwriteLeases.Lease;
 import com.zextras.carbonio.files.rest.services.VersionReservations.Reservation;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -41,7 +44,6 @@ import com.zextras.carbonio.files.utilities.PermissionsChecker;
 import com.zextras.filestore.api.Filestore;
 import com.zextras.filestore.api.UploadResponse;
 import com.zextras.filestore.model.FilesIdentifier;
-import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.vavr.control.Try;
 import jakarta.annotation.Nullable;
@@ -93,10 +95,6 @@ public class BlobService {
   private static final String NODE_NOT_FOUND = "Node not found: ";
   private static final Logger logger = LoggerFactory.getLogger(BlobService.class);
 
-  // P4b: re-added upload counters dropped by P4a; same metric name/tags as the legacy
-  // Guice PrometheusService (files.upload, tagged by service=files and uri=/upload(-version)).
-  private static final String METRIC_UPLOAD = "files.upload";
-
   private final NodeRepository nodeRepository;
   private final NotificationRepository notificationRepository;
   private final FileVersionRepository fileVersionRepository;
@@ -106,7 +104,7 @@ public class BlobService {
   private final MimeTypeUtils mimeTypeUtils;
   private final Filestore fileStore;
   private final FilesConfig filesConfig;
-  private final MeterRegistry meterRegistry;
+  private final FilesCounters filesCounters;
 
   // P9 CE seams. QuotaChecker: CE ships a NoOpQuotaChecker default; Advanced supplies an
   // @Alternative @Priority(1) that enforces quota. UploadCompletionListener: CE registers none, so
@@ -129,7 +127,7 @@ public class BlobService {
       MimeTypeUtils mimeTypeUtils,
       Filestore fileStore,
       FilesConfig filesConfig,
-      MeterRegistry meterRegistry,
+      FilesCounters filesCounters,
       QuotaChecker quotaChecker,
       @Any Instance<UploadCompletionListener> uploadCompletionListeners,
       VersionReservations versionReservations,
@@ -145,7 +143,7 @@ public class BlobService {
     this.mimeTypeUtils = mimeTypeUtils;
     this.fileStore = fileStore;
     this.filesConfig = filesConfig;
-    this.meterRegistry = meterRegistry;
+    this.filesCounters = filesCounters;
     this.quotaChecker = quotaChecker;
     this.uploadCompletionListeners = uploadCompletionListeners;
     this.versionReservations = versionReservations;
@@ -378,7 +376,8 @@ public class BlobService {
       long blobLength,
       String folderId,
       String filename,
-      String description) {
+      String description,
+      UploadSource source) {
     Optional<Node> optDestinationFolder =
         nodeRepository.getNode(folderId).filter(NodeRules::acceptsChildren);
     if (optDestinationFolder.isEmpty()
@@ -427,7 +426,7 @@ public class BlobService {
       return Optional.empty();
     }
 
-    countUpload("/upload");
+    filesCounters.recordUpload(UploadKind.NEW, source, uploadResponse.getSize());
 
     // P9 CE seam: notify listeners after a successful service-account upload (no user requester
     // entity). CE registers none, so this is a no-op fan-out.
@@ -574,7 +573,8 @@ public class BlobService {
       long blobLength,
       String nodeId,
       String filename,
-      boolean overwrite) {
+      boolean overwrite,
+      UploadSource source) {
     String requesterId = requester.getId().getUserId();
 
     if (!permissionsChecker
@@ -588,7 +588,7 @@ public class BlobService {
     }
 
     if (overwrite) {
-      return overwriteCurrentVersion(requester, blobStream, blobLength, nodeId, filename);
+      return overwriteCurrentVersion(requester, blobStream, blobLength, nodeId, filename, source);
     }
 
     Node node =
@@ -620,9 +620,9 @@ public class BlobService {
     }
 
     int version =
-        uploadNewVersion(requesterId, blobStream, blobLength, node, mediaType, maxNumberOfVersions);
+        uploadNewVersion(
+            requesterId, blobStream, blobLength, node, mediaType, maxNumberOfVersions, source);
 
-    countUpload("/upload/version");
     return Optional.of(version);
   }
 
@@ -632,7 +632,8 @@ public class BlobService {
       long blobLength,
       Node node,
       MediaType mediaType,
-      int maxNumberOfVersions) {
+      int maxNumberOfVersions,
+      UploadSource source) {
     String nodeId = node.getId();
     String ownerId = node.getOwnerId();
     Reservation reservation =
@@ -673,6 +674,7 @@ public class BlobService {
 
     deleteTrimmedBlobs(ownerId, trimmedVersions);
     logUploaded(nodeId, version, uploadResponse);
+    filesCounters.recordUpload(UploadKind.VERSION, source, uploadResponse.getSize());
     return version;
   }
 
@@ -688,7 +690,8 @@ public class BlobService {
       InputStream blobStream,
       long blobLength,
       String nodeId,
-      String filename) {
+      String filename,
+      UploadSource source) {
     String requesterId = requester.getId().getUserId();
     Node node =
         nodeRepository
@@ -781,23 +784,19 @@ public class BlobService {
       ended = true;
       if (rewritten) {
         logUploaded(nodeId, version, uploadResponse);
+        filesCounters.recordUpload(UploadKind.OVERWRITE, source, uploadResponse.getSize());
       } else {
         logger.warn(
             "Overwrite of version {} of node {} outlived its lease: the database is left as it is",
             version,
             nodeId);
       }
-      countUpload("/upload/version");
       return Optional.of(version);
     } finally {
       if (!ended) {
         overwriteLeases.release(lease);
       }
     }
-  }
-
-  private void countUpload(String uri) {
-    meterRegistry.counter(METRIC_UPLOAD, "service", "files", "uri", uri).increment();
   }
 
   /** A transfer of ownership meanwhile moved the node: its blobs now live under another account. */

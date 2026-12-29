@@ -12,6 +12,9 @@ import com.zextras.carbonio.files.config.TransferPool;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.exceptions.AccessCodeRequiredException;
 import com.zextras.carbonio.files.exceptions.BadRequestException;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.services.BlobService.ZipDownload;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -68,9 +71,12 @@ public class PublicBlobResource {
 
   private final BlobService blobService;
   private final TransferPool transferPool;
+  private final FilesCounters filesCounters;
 
   @Inject
-  public PublicBlobResource(BlobService blobService, TransferPool transferPool) {
+  public PublicBlobResource(
+      BlobService blobService, TransferPool transferPool, FilesCounters filesCounters) {
+    this.filesCounters = filesCounters;
     this.blobService = blobService;
     this.transferPool = transferPool;
   }
@@ -143,7 +149,11 @@ public class PublicBlobResource {
             () ->
                 new NoSuchElementException(
                     "The link and/or the node associated to it does not exist: " + publicLinkId));
-    return TransferStreaming.streamBlob(blob, resp, transferPool.get());
+    return TransferStreaming.streamBlob(
+        blob,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.SINGLE));
   }
 
   // ----------------------------------------------------------------- download public file by node
@@ -177,7 +187,11 @@ public class PublicBlobResource {
                     new NoSuchElementException(
                         "The file does not exist or it is not contained on a public folder: "
                             + nodeId));
-    return TransferStreaming.streamBlob(blob, resp, transferPool.get());
+    return TransferStreaming.streamBlob(
+        blob,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.SINGLE));
   }
 
   @GET
@@ -238,7 +252,12 @@ public class PublicBlobResource {
             .downloadPublicMultiple(nodeIds, nodeLinkId, accessCode)
             .orElseThrow(
                 () -> new NoSuchElementException("Nodes not accessible with provided link"));
-    return TransferStreaming.streamZip(zip, blobService, resp, transferPool.get());
+    return TransferStreaming.streamZip(
+        zip,
+        blobService,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.PUBLIC_LINK, DownloadScope.ZIP));
   }
 
   @POST

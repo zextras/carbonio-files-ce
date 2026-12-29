@@ -27,10 +27,10 @@ import org.junit.jupiter.api.Test;
  *
  * <p><b>Config-split (D3/Batch D):</b> the original class held 10 methods. The single
  * upload-size-cap=0 scenario ({@code givenABodyOverTheConfiguredSizeCapUploadShouldReturn413})
- * lives in the sibling {@link UploadFileSizeCapIT}, which publishes the cap at RUNTIME on the
- * shared stack (via {@link AbstractFilesIT#setApplicationConfig}) instead of forcing a separate
- * launch. This class keeps the remaining 9 methods on the shared default (uncapped) stack. Mapping:
- * 9 methods here + 1 in {@code UploadFileSizeCapIT} = 10 (unchanged from the original).
+ * lives in the sibling {@link UploadFileSizeCapIT}, which launches the app with the cap in place
+ * (see {@code AppConfigTestResource}). This class keeps the remaining 9 methods on the shared
+ * default (uncapped) stack. Mapping: 9 methods here + 1 in {@code UploadFileSizeCapIT} = 10
+ * (unchanged from the original).
  *
  * <p><b>FINDING (carried over verbatim from the seam original):</b> the "missing {@code
  * Content-Length} header -> 500" scenario is NOT reproducible on either the old seam or this
@@ -86,16 +86,19 @@ class UploadFileApiIT extends AbstractFilesIT {
   }
 
   /**
-   * Reads the current value of the Prometheus {@code files_upload_total{...,uri="/upload",...}}
-   * counter off {@code GET /metrics} (an unauthenticated route, see {@code MetricsApiIT}). Used to
-   * assert a delta rather than an absolute value so the check is order-independent across tests in
-   * this class.
+   * Reads the current value of the Prometheus {@code
+   * carbonio_files_uploads_total{...,kind="new",source="user",...}} counter off {@code GET
+   * /internal/metrics} (an unauthenticated route, see {@code MetricsApiIT}). Used to assert a delta
+   * rather than an absolute value so the check is order-independent across tests in this class.
    */
   protected static double uploadCounterValue() {
-    Response response = RestAssured.given().get("/metrics");
+    Response response =
+        RestAssured.given().header("Accept", PROMETHEUS_TEXT).get("/internal/metrics");
     Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
     for (String line : response.getBody().asString().split("\n")) {
-      if (line.startsWith("files_upload_total") && line.contains("uri=\"/upload\"")) {
+      if (line.startsWith("carbonio_files_uploads_total")
+          && line.contains("kind=\"new\"")
+          && line.contains("source=\"user\"")) {
         String[] tokens = line.trim().split("\\s+");
         return Double.parseDouble(tokens[tokens.length - 1]);
       }

@@ -5,11 +5,18 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.quarkus.extensions.bootstrap.CarbonioServiceConfig;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.jvm.ExecutorServiceMetrics;
+import io.quarkus.runtime.Startup;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -32,10 +39,14 @@ import org.slf4j.LoggerFactory;
  * (surfacing as a {@link java.util.concurrent.RejectedExecutionException} that the transfer helpers
  * translate into a failed transfer rather than a leaked storages stream).
  */
+@Startup
 @ApplicationScoped
 public class TransferPool {
 
   private static final Logger logger = LoggerFactory.getLogger(TransferPool.class);
+
+  public static final String NAME = "carbonio.files.transfer";
+  public static final String REJECTED = "carbonio.files.transfer.rejected";
 
   @ConfigProperty(
       name =
@@ -51,6 +62,8 @@ public class TransferPool {
       defaultValue = "256")
   int queueSize;
 
+  @Inject MeterRegistry meterRegistry;
+
   private ThreadPoolExecutor executor;
 
   @PostConstruct
@@ -64,6 +77,12 @@ public class TransferPool {
           return thread;
         };
 
+    Counter rejected =
+        Counter.builder(REJECTED)
+            .description("Transfers refused because the transfer pool and its queue were full")
+            .register(meterRegistry);
+    RejectedExecutionHandler abort = new ThreadPoolExecutor.AbortPolicy();
+
     this.executor =
         new ThreadPoolExecutor(
             maxThreads,
@@ -72,7 +91,13 @@ public class TransferPool {
             TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(queueSize),
             threadFactory,
-            new ThreadPoolExecutor.AbortPolicy());
+            (task, pool) -> {
+              if (!pool.isShutdown()) {
+                rejected.increment();
+              }
+              abort.rejectedExecution(task, pool);
+            });
+    new ExecutorServiceMetrics(executor, NAME, List.of()).bindTo(meterRegistry);
 
     logger.info(
         "Initialized carbonio-files transfer pool: max-threads={}, queue-size={}",

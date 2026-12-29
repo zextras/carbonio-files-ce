@@ -40,6 +40,7 @@ Overridable by `/etc/carbonio/files/config.properties`
 | `carbonio.mailbox.port` | `20004` | Port of the carbonio-mailbox upstream (sidecar) |
 | `carbonio.message-broker.host` | `127.78.0.2` | Host of the carbonio-message-broker upstream (sidecar) |
 | `carbonio.message-broker.port` | `20006` | Port of the carbonio-message-broker upstream (sidecar) |
+| `carbonio.metrics.usage.refresh-interval` | `1h` | Refresh interval of every usage gauge. Read at startup: change it and restart. Quarkus duration such as 1h, 30m or PT6H, at least one second. Required when the service defines usage gauges |
 | `carbonio.postgresql.host` | `127.78.0.2` | Host of the PostgreSQL upstream (sidecar) |
 | `carbonio.postgresql.port` | `20000` | Port of the PostgreSQL upstream (sidecar) |
 | `carbonio.preview.host` | `127.78.0.2` | Host of the carbonio-preview upstream (sidecar) |

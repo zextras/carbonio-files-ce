@@ -217,4 +217,25 @@ public class FileVersionRepositoryImpl
         .collect(
             Collectors.groupingBy(FileVersion::getNodeId, LinkedHashMap::new, Collectors.toList()));
   }
+
+  @Override
+  public long sumSizes() {
+    return getEntityManager()
+        .createQuery("select coalesce(sum(f.mSize), 0) from FileVersion f", Long.class)
+        .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
+        .getSingleResult();
+  }
+
+  static final String COUNT_EDITORS_SINCE_JPQL =
+      "select count(*) from (select distinct f.mLastEditorId as e from FileVersion f"
+          + " where f.mUpdatedAt > :since) x";
+
+  @Override
+  public long countEditorsSince(long sinceMillis) {
+    return getEntityManager()
+        .createQuery(COUNT_EDITORS_SINCE_JPQL, Long.class)
+        .setParameter("since", sinceMillis)
+        .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
+        .getSingleResult();
+  }
 }

@@ -12,7 +12,13 @@ import java.util.concurrent.Callable;
 @ApplicationScoped
 public class Transactions {
 
+  private static final int USAGE_TIMEOUT_SECONDS = 120;
+
   public <T> T inNewTransaction(Callable<T> work) {
     return QuarkusTransaction.requiringNew().call(work);
+  }
+
+  public <T> T inUsageTransaction(Callable<T> work) {
+    return QuarkusTransaction.requiringNew().timeout(USAGE_TIMEOUT_SECONDS).call(work);
   }
 }

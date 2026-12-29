@@ -15,6 +15,10 @@ import com.zextras.carbonio.files.dal.dao.UserMyself;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
 import com.zextras.carbonio.files.dal.repositories.interfaces.NodeRepository;
 import com.zextras.carbonio.files.exceptions.FileSizeException;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadSource;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.services.BlobService.ZipDownload;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
@@ -98,6 +102,7 @@ public class BlobResource {
   private final BlobAuthenticator authenticator;
   private final NodeRepository nodeRepository;
   private final TransferPool transferPool;
+  private final FilesCounters filesCounters;
 
   @Inject
   public BlobResource(
@@ -105,7 +110,9 @@ public class BlobResource {
       FilesConfig filesConfig,
       BlobAuthenticator authenticator,
       NodeRepository nodeRepository,
-      TransferPool transferPool) {
+      TransferPool transferPool,
+      FilesCounters filesCounters) {
+    this.filesCounters = filesCounters;
     this.blobService = blobService;
     this.filesConfig = filesConfig;
     this.authenticator = authenticator;
@@ -192,7 +199,8 @@ public class BlobResource {
                       contentLength == null ? -1L : contentLength,
                       nodeId,
                       decodedFilename,
-                      overwrite);
+                      overwrite,
+                      UploadSource.USER);
               if (version.isEmpty()) {
                 throw notFoundOrForbidden(nodeId);
               }
@@ -228,7 +236,8 @@ public class BlobResource {
             contentLength == null ? -1L : contentLength,
             parentId,
             decodedFilename,
-            desc);
+            desc,
+            UploadSource.USER);
     if (nodeId.isEmpty()) {
       throw notFoundOrForbidden(parentId);
     }
@@ -295,7 +304,11 @@ public class BlobResource {
         blobService
             .downloadFileById(nodeId, version, requester)
             .orElseThrow(() -> notFoundOrForbidden(nodeId));
-    return TransferStreaming.streamBlob(blob, resp, transferPool.get());
+    return TransferStreaming.streamBlob(
+        blob,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.USER, DownloadScope.SINGLE));
   }
 
   @GET
@@ -357,7 +370,12 @@ public class BlobResource {
                 () ->
                     new NoSuchElementException(
                         "Some nodes do not exist or the user lacks permission: " + nodeIds));
-    return TransferStreaming.streamZip(zip, blobService, resp, transferPool.get());
+    return TransferStreaming.streamZip(
+        zip,
+        blobService,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.USER, DownloadScope.ZIP));
   }
 
   @POST

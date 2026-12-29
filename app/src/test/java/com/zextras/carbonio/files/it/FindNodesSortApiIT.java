@@ -74,14 +74,13 @@ class FindNodesSortApiIT extends AbstractFilesIT {
     String aId =
         seedFile(
             "ownedByA.txt", LOCAL_ROOT, "a".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String bId =
         seedFile("ownedByB.txt", LOCAL_ROOT, "b".getBytes(StandardCharsets.UTF_8), OWNER_B_COOKIE);
     seedShare(bId, REQUESTER_ID, ACL.SharePermission.READ_ONLY, OWNER_B_COOKIE);
-    tickClock();
     String cId =
         seedFile("ownedByC.txt", LOCAL_ROOT, "c".getBytes(StandardCharsets.UTF_8), OWNER_C_COOKIE);
     seedShare(cId, REQUESTER_ID, ACL.SharePermission.READ_ONLY, OWNER_C_COOKIE);
+    stampNodes(aId, bId, cId);
     return new String[] {aId, bId, cId};
   }
 
@@ -127,12 +126,10 @@ class FindNodesSortApiIT extends AbstractFilesIT {
     String dId =
         seedFile(
             "editedByA.txt", LOCAL_ROOT, "d".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
-    tickClock();
     String eId =
         seedFile(
             "editedByB.txt", LOCAL_ROOT, "e".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
     seedShare(eId, OWNER_B, ACL.SharePermission.READ_AND_WRITE, REQUESTER_COOKIE);
-    tickClock();
     String fId =
         seedFile(
             "editedByC.txt", LOCAL_ROOT, "f".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
@@ -141,6 +138,7 @@ class FindNodesSortApiIT extends AbstractFilesIT {
     updateNodeDescription(dId, REQUESTER_COOKIE, "edited by A");
     updateNodeDescription(eId, OWNER_B_COOKIE, "edited by B");
     updateNodeDescription(fId, OWNER_C_COOKIE, "edited by C");
+    stampNodes(dId, eId, fId);
     return new String[] {dId, eId, fId};
   }
 
@@ -190,9 +188,9 @@ class FindNodesSortApiIT extends AbstractFilesIT {
 
   private String[] seedOneFolderAndOneFile() {
     String folderId = seedFolder("aFolder", LOCAL_ROOT, REQUESTER_COOKIE);
-    tickClock();
     String fileId =
         seedFile("aFile.txt", LOCAL_ROOT, "f".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
+    stampNodes(folderId, fileId);
     return new String[] {folderId, fileId};
   }
 

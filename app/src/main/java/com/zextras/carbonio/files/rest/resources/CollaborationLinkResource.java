@@ -7,6 +7,7 @@ package com.zextras.carbonio.files.rest.resources;
 import com.zextras.carbonio.files.Constants.API.Headers;
 import com.zextras.carbonio.files.dal.dao.UserMyself;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
+import com.zextras.carbonio.files.metrics.FilesCounters;
 import com.zextras.carbonio.files.rest.services.CollaborationLinkService;
 import io.smallrye.common.annotation.Blocking;
 import io.vavr.control.Try;
@@ -47,12 +48,16 @@ public class CollaborationLinkResource {
 
   private final CollaborationLinkService collaborationLinkService;
   private final BlobAuthenticator authenticator;
+  private final FilesCounters filesCounters;
 
   @Inject
   public CollaborationLinkResource(
-      CollaborationLinkService collaborationLinkService, BlobAuthenticator authenticator) {
+      CollaborationLinkService collaborationLinkService,
+      BlobAuthenticator authenticator,
+      FilesCounters filesCounters) {
     this.collaborationLinkService = collaborationLinkService;
     this.authenticator = authenticator;
+    this.filesCounters = filesCounters;
   }
 
   @GET
@@ -65,7 +70,7 @@ public class CollaborationLinkResource {
 
     UserMyself requester = authenticator.requireUser(cookieHeader, zmToken);
 
-    Try<Node> result =
+    Try<CollaborationLinkService.InvitationResult> result =
         collaborationLinkService.createShareByInvitationId(
             invitationId, requester.getId().getUserId());
 
@@ -76,7 +81,10 @@ public class CollaborationLinkResource {
       throw new NoSuchElementException();
     }
 
-    Node sharedNode = result.get();
+    if (result.get().shareGranted()) {
+      filesCounters.recordInviteAccepted();
+    }
+    Node sharedNode = result.get().node();
     String nodeInternalURL =
         MessageFormat.format(
             "{0}/carbonio/files/?file={1}&node={1}&tab=sharing",

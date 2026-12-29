@@ -13,6 +13,7 @@ import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.FilesConfig;
 import com.zextras.carbonio.files.dal.dao.ebean.ACL;
 import com.zextras.carbonio.files.dal.dao.ebean.Node;
+import com.zextras.carbonio.files.dal.dao.ebean.NodeCategory;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeCustomAttributes;
 import com.zextras.carbonio.files.dal.dao.ebean.NodeType;
 import com.zextras.carbonio.files.dal.dao.ebean.TrashedNode;
@@ -1405,5 +1406,96 @@ public class NodeRepositoryImpl implements NodeRepository {
     public List<Object> cursor = new ArrayList<>();
 
     public PageToken() {}
+  }
+
+  static final String NOT_TRASHED_PREDICATE =
+      "n.mParentId is distinct from :trash and (n.mAncestorIds is null or"
+          + " (n.mAncestorIds <> :trashRoot and n.mAncestorIds not like :trashPrefix escape '!'))";
+
+  static final String TRASHED_JPQL_PREDICATE =
+      "(n.mParentId = '"
+          + RootId.TRASH_ROOT
+          + "' or n.mAncestorIds = '"
+          + RootId.TRASH_ROOT
+          + "' or n.mAncestorIds like '"
+          + escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR)
+          + "%' escape '!')";
+
+  private static String activeFileSql(String alias) {
+    String trash = RootId.TRASH_ROOT;
+    String prefix = escapeLike(trash + Node.ANCESTORS_SEPARATOR) + "%";
+    return alias
+        + "node_category = "
+        + NodeCategory.FILE.getValue()
+        + " AND "
+        + alias
+        + "hidden = false AND "
+        + alias
+        + "folder_id IS DISTINCT FROM '"
+        + trash
+        + "'"
+        + " AND ("
+        + alias
+        + "ancestor_ids IS NULL OR ("
+        + alias
+        + "ancestor_ids <> '"
+        + trash
+        + "'"
+        + " AND "
+        + alias
+        + "ancestor_ids NOT LIKE '"
+        + prefix
+        + "' ESCAPE '!'))";
+  }
+
+  static final String COUNT_FILE_OWNERS_SQL =
+      "WITH RECURSIVE o(owner_id) AS ((SELECT owner_id FROM node WHERE "
+          + activeFileSql("")
+          + " AND owner_id IS NOT NULL ORDER BY owner_id LIMIT 1) UNION ALL"
+          + " SELECT (SELECT n.owner_id FROM node n WHERE "
+          + activeFileSql("n.")
+          + " AND n.owner_id > o.owner_id ORDER BY n.owner_id LIMIT 1)"
+          + " FROM o WHERE o.owner_id IS NOT NULL)"
+          + " SELECT count(*) FROM o WHERE owner_id IS NOT NULL";
+
+  static <T> TypedQuery<T> bindNotTrashedParameters(TypedQuery<T> query) {
+    query.setParameter("trash", normalizeId(RootId.TRASH_ROOT));
+    query.setParameter("trashRoot", RootId.TRASH_ROOT);
+    query.setParameter(
+        "trashPrefix", escapeLike(RootId.TRASH_ROOT + Node.ANCESTORS_SEPARATOR) + "%");
+    return query;
+  }
+
+  @Override
+  public List<NodeCount> countByTypeAndState() {
+    List<Object[]> rows =
+        bindNotTrashedParameters(
+                entityManager.createQuery(
+                    "select n.mNodeType, count(n), sum(case when "
+                        + NOT_TRASHED_PREDICATE
+                        + " then 1 else 0 end) from Node n where n.mNodeType <> :root"
+                        + " group by n.mNodeType",
+                    Object[].class))
+            .setParameter("root", NodeType.ROOT)
+            .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
+            .getResultList();
+    List<NodeCount> counts = new ArrayList<>();
+    for (Object[] row : rows) {
+      long total = ((Number) row[1]).longValue();
+      long active = ((Number) row[2]).longValue();
+      counts.add(new NodeCount((NodeType) row[0], false, active));
+      counts.add(new NodeCount((NodeType) row[0], true, total - active));
+    }
+    return counts;
+  }
+
+  @Override
+  public long countFileOwners() {
+    Object result =
+        entityManager
+            .createNativeQuery(COUNT_FILE_OWNERS_SQL)
+            .setHint("jakarta.persistence.query.timeout", UsageGaugeQueries.TIMEOUT_MILLIS)
+            .getSingleResult();
+    return ((Number) result).longValue();
   }
 }

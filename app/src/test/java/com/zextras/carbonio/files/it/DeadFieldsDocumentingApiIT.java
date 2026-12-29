@@ -134,16 +134,14 @@ class DeadFieldsDocumentingApiIT extends AbstractFilesIT {
   @Test
   void givenSortsArgumentSharesOrderShouldBeIdenticalToOmittingIt() {
     // Given — one node shared with three distinct, distinguishable targets, inserted in a fixed
-    // order (B, then C, then D), with a clock tick between each share to guarantee distinct
-    // creation timestamps.
+    // order (B, then C, then D), stamped with distinct creation timestamps.
     String nodeId =
         seedFile(
             "file.txt", LOCAL_ROOT, "content".getBytes(StandardCharsets.UTF_8), REQUESTER_COOKIE);
     seedShare(nodeId, TARGET_B, ACL.SharePermission.READ_ONLY, REQUESTER_COOKIE);
-    tickClock();
     seedShare(nodeId, TARGET_C, ACL.SharePermission.READ_ONLY, REQUESTER_COOKIE);
-    tickClock();
     seedShare(nodeId, TARGET_D, ACL.SharePermission.READ_ONLY, REQUESTER_COOKIE);
+    stampShares(nodeId, TARGET_B, TARGET_C, TARGET_D);
 
     String withSortsPayload =
         GraphqlCommandBuilder.aQueryBuilder("getNode")

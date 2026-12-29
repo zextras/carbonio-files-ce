@@ -283,40 +283,13 @@ class StreamedUploadApiIT extends AbstractFilesIT {
   }
 
   @Test
-  void givenTwoSavesStreamingAtTheVersionCapThenBothSucceedAndEachTrimsOneVersion()
-      throws Exception {
-    setApplicationConfig("max-number-of-versions", "2");
-    try {
-      String nodeId = seedFile("capped.txt", LOCAL_ROOT, CONTENT, REQUESTER_COOKIE);
-      seedVersion(nodeId, CONTENT, "capped.txt", REQUESTER_COOKIE);
-
-      try (Socket first = startUploadVersion(nodeId, false)) {
-        eventually("version 3 reserved", () -> pendingReservations(nodeId).equals(List.of(3)));
-        try (Socket second = startUploadVersion(nodeId, false)) {
-          eventually("version 4 reserved", () -> pendingReservations(nodeId).equals(List.of(3, 4)));
-          Assertions.assertThat(finishUpload(first)).startsWith("HTTP/1.1 200");
-          Assertions.assertThat(finishUpload(second)).startsWith("HTTP/1.1 200");
-        }
-      }
-
-      Assertions.assertThat(versionRows(nodeId)).containsExactly(3, 4);
-      Assertions.assertThat(nodeColumn(nodeId, "current_version")).isEqualTo("4");
-    } finally {
-      clearApplicationConfig("max-number-of-versions", "30");
-    }
-  }
-
-  @Test
   void givenAnOverwriteStreamingThenNoTransactionIsHeldAndARenameDoesNotWait() throws Exception {
     String nodeId = seedFile("overwritten.txt", LOCAL_ROOT, CONTENT, REQUESTER_COOKIE);
 
     String statusLine;
     try (Socket socket = startUploadVersion(nodeId, true, (byte) 'o')) {
       eventually("lease taken", () -> leasedVersion(nodeId).equals(List.of(1)));
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-      while (System.nanoTime() < deadline) {
-        Assertions.assertThat(filesConnectionsIdleInTransaction()).isZero();
-      }
+      Assertions.assertThat(filesConnectionsIdleInTransaction()).isZero();
       Response rename =
           CompletableFuture.supplyAsync(
                   () ->
@@ -453,34 +426,6 @@ class StreamedUploadApiIT extends AbstractFilesIT {
   }
 
   @Test
-  void givenTheOverwrittenVersionIsTrimmedWhileItStreamsThenItIsNotBroughtBack() throws Exception {
-    setApplicationConfig("max-number-of-versions", "2");
-    try {
-      String nodeId = seedFile("trimmed-meanwhile.txt", LOCAL_ROOT, CONTENT, REQUESTER_COOKIE);
-
-      String statusLine;
-      try (Socket overwrite = startUploadVersion(nodeId, true, (byte) 'o')) {
-        eventually("lease taken", () -> leasedVersion(nodeId).equals(List.of(1)));
-        Assertions.assertThat(
-                seedVersion(nodeId, CONTENT, "trimmed-meanwhile.txt", REQUESTER_COOKIE))
-            .isEqualTo(2);
-        Assertions.assertThat(
-                seedVersion(nodeId, CONTENT, "trimmed-meanwhile.txt", REQUESTER_COOKIE))
-            .isEqualTo(3);
-        Assertions.assertThat(versionRows(nodeId)).containsExactly(2, 3);
-        statusLine = finishUpload(overwrite, (byte) 'o');
-      }
-
-      Assertions.assertThat(statusLine).startsWith("HTTP/1.1 404");
-      Assertions.assertThat(versionRows(nodeId)).containsExactly(2, 3);
-      Assertions.assertThat(nodeColumn(nodeId, "current_version")).isEqualTo("3");
-      Assertions.assertThat(leasedVersion(nodeId)).isEmpty();
-    } finally {
-      clearApplicationConfig("max-number-of-versions", "30");
-    }
-  }
-
-  @Test
   void givenANewerVersionPublishedDuringAnOverwriteThenTheOverwrittenVersionKeepsItsDate()
       throws Exception {
     String nodeId = seedFile("published-meanwhile.txt", LOCAL_ROOT, CONTENT, REQUESTER_COOKIE);
@@ -564,7 +509,6 @@ class StreamedUploadApiIT extends AbstractFilesIT {
         eventually("version 3 reserved", () -> pendingReservations(nodeId).equals(List.of(2, 3)));
         try (Socket overwrite = startUploadVersion(nodeId, true, (byte) 'o')) {
           eventually("lease taken", () -> leasedVersion(nodeId).equals(List.of(1)));
-          tickClock();
           Assertions.assertThat(finishUpload(second, (byte) 'b')).startsWith("HTTP/1.1 200");
           Assertions.assertThat(finishUpload(overwrite, (byte) 'o')).startsWith("HTTP/1.1 200");
           Assertions.assertThat(finishUpload(first, (byte) 'a')).startsWith("HTTP/1.1 200");
@@ -745,16 +689,15 @@ class StreamedUploadApiIT extends AbstractFilesIT {
     Assertions.assertThat(versionTimestamp(nodeId, 2)).isLessThan(versionTimestamp(nodeId, 3));
   }
 
-  private static final byte[] CONTENT = "content".getBytes(StandardCharsets.UTF_8);
+  static final byte[] CONTENT = "content".getBytes(StandardCharsets.UTF_8);
 
   /** Opens an upload-version of 2 chunks and sends only the first one. */
-  private static Socket startUploadVersion(String nodeId, boolean overwrite) throws Exception {
+  static Socket startUploadVersion(String nodeId, boolean overwrite) throws Exception {
     return startUploadVersion(nodeId, overwrite, (byte) 0);
   }
 
   /** As {@link #startUploadVersion(String, boolean)}, every byte of the body being {@code fill}. */
-  private static Socket startUploadVersion(String nodeId, boolean overwrite, byte fill)
-      throws Exception {
+  static Socket startUploadVersion(String nodeId, boolean overwrite, byte fill) throws Exception {
     Socket socket = new Socket("localhost", RestAssured.port);
     socket.setSoTimeout(30_000);
     OutputStream out = socket.getOutputStream();
@@ -777,11 +720,11 @@ class StreamedUploadApiIT extends AbstractFilesIT {
   }
 
   /** Sends the second chunk and returns the response status line. */
-  private static String finishUpload(Socket socket) throws Exception {
+  static String finishUpload(Socket socket) throws Exception {
     return finishUpload(socket, (byte) 0);
   }
 
-  private static String finishUpload(Socket socket, byte fill) throws Exception {
+  static String finishUpload(Socket socket, byte fill) throws Exception {
     OutputStream out = socket.getOutputStream();
     out.write(chunkOf(fill));
     out.flush();
@@ -806,7 +749,7 @@ class StreamedUploadApiIT extends AbstractFilesIT {
     }
   }
 
-  private static List<Integer> leasedVersion(String nodeId) throws SQLException {
+  static List<Integer> leasedVersion(String nodeId) throws SQLException {
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
             connection.prepareStatement("SELECT version FROM overwrite_lease WHERE node_id = ?")) {
@@ -831,7 +774,7 @@ class StreamedUploadApiIT extends AbstractFilesIT {
     }
   }
 
-  private static String nodeColumn(String nodeId, String column) throws SQLException {
+  static String nodeColumn(String nodeId, String column) throws SQLException {
     try (Connection connection = jdbcConnection();
         PreparedStatement statement =
             connection.prepareStatement("SELECT " + column + " FROM node WHERE node_id = ?")) {

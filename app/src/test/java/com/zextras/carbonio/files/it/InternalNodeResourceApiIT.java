@@ -88,13 +88,13 @@ class InternalNodeResourceApiIT extends AbstractFilesIT {
 
   @Test
   void internalGetNodeShouldBeVersionAwareAcrossTwoVersionsOfDifferentSize() throws Exception {
-    // Given — a file with v1, then a differently-sized v2 (now the current version). tickClock()
-    // guarantees v2's updated_at is strictly greater than v1's, so the version-scoped updatedAt is
-    // observably distinct, not just the size.
+    // Given — a file with v1, then a differently-sized v2 (now the current version). v1 is dated
+    // long ago, so v2's updated_at is strictly greater than v1's and the version-scoped updatedAt
+    // is observably distinct, not just the size.
     byte[] v1 = "v1-small".getBytes(StandardCharsets.UTF_8); // 8 bytes
     byte[] v2 = "v2-considerably-longer-body".getBytes(StandardCharsets.UTF_8); // 27 bytes
     String nodeId = seedFile("versioned.txt", LOCAL_ROOT, v1, REQUESTER_COOKIE);
-    tickClock();
+    backdateNodes(List.of(nodeId));
     int currentVersion = seedVersion(nodeId, v2, "versioned.txt", REQUESTER_COOKIE);
     Assertions.assertThat(currentVersion).isEqualTo(2);
 

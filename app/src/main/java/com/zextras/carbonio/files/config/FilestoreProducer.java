@@ -5,10 +5,13 @@
 package com.zextras.carbonio.files.config;
 
 import com.zextras.carbonio.files.Constants;
+import com.zextras.carbonio.files.metrics.DependencyRequests;
 import com.zextras.carbonio.quarkus.extensions.bootstrap.NetworkingConfigService;
 import com.zextras.filestore.api.Filestore;
 import com.zextras.storages.api.StoragesClient;
 import com.zextras.storages.internal.client.StoragesClientImp;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
@@ -30,14 +33,20 @@ import okhttp3.internal.connection.RealConnection;
  * <p>The produced bean is injected into {@code NodeDataFetcher} for blob bulk-delete. In the
  * acceptance suite (P3f) this URL is pointed at a stub.
  */
+// @Startup on the class, not on the producer: Quarkus would build this client even when Advanced
+// overrides the Filestore, while the storage series must exist from boot in both.
+@Startup
 @ApplicationScoped
 public class FilestoreProducer {
 
   private final NetworkingConfigService networkingConfig;
 
+  private final DependencyRequests storageRequests;
+
   @Inject
-  public FilestoreProducer(NetworkingConfigService networkingConfig) {
+  public FilestoreProducer(NetworkingConfigService networkingConfig, MeterRegistry meterRegistry) {
     this.networkingConfig = networkingConfig;
+    this.storageRequests = MeteredFilestore.requests(meterRegistry);
   }
 
   @Produces
@@ -55,7 +64,8 @@ public class FilestoreProducer {
     String storagesUrl =
         String.format("%s://%s:%s", Constants.Config.Storages.DEFAULT_PROTOCOL, host, port);
 
-    return StoragesClientImp.atUrl(storagesUrl, storagesHttpClient());
+    return new MeteredFilestore(
+        StoragesClientImp.atUrl(storagesUrl, storagesHttpClient()), storageRequests);
   }
 
   // Copy and bulk delete answer only when the whole work is done: the only limit is one hour of

@@ -11,6 +11,10 @@ import com.zextras.carbonio.files.Constants.Db.RootId;
 import com.zextras.carbonio.files.config.TransferPool;
 import com.zextras.carbonio.files.dal.dao.UserId;
 import com.zextras.carbonio.files.dal.dao.UserMyself;
+import com.zextras.carbonio.files.metrics.FilesCounters;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadScope;
+import com.zextras.carbonio.files.metrics.FilesCounters.DownloadSource;
+import com.zextras.carbonio.files.metrics.FilesCounters.UploadSource;
 import com.zextras.carbonio.files.rest.services.BlobService;
 import com.zextras.carbonio.files.rest.types.BlobResponse;
 import com.zextras.carbonio.files.rest.types.UploadVersionResponse;
@@ -72,9 +76,12 @@ public class InternalBlobResource {
 
   private final BlobService blobService;
   private final TransferPool transferPool;
+  private final FilesCounters filesCounters;
 
   @Inject
-  public InternalBlobResource(BlobService blobService, TransferPool transferPool) {
+  public InternalBlobResource(
+      BlobService blobService, TransferPool transferPool, FilesCounters filesCounters) {
+    this.filesCounters = filesCounters;
     this.blobService = blobService;
     this.transferPool = transferPool;
   }
@@ -138,7 +145,8 @@ public class InternalBlobResource {
                       contentLength == null ? -1L : contentLength,
                       nodeId,
                       decodedFilename,
-                      overwrite);
+                      overwrite,
+                      UploadSource.INTERNAL);
               if (version.isEmpty()) {
                 throw notFoundOrForbidden(nodeId);
               }
@@ -175,7 +183,8 @@ public class InternalBlobResource {
             contentLength == null ? -1L : contentLength,
             parentId,
             decodedFilename,
-            desc);
+            desc,
+            UploadSource.INTERNAL);
     if (nodeId.isEmpty()) {
       throw notFoundOrForbidden(parentId);
     }
@@ -235,7 +244,11 @@ public class InternalBlobResource {
         blobService
             .downloadFileById(nodeId, version, trustedRequester(userId))
             .orElseThrow(() -> notFoundOrForbidden(nodeId));
-    return TransferStreaming.streamBlob(blob, resp, transferPool.get());
+    return TransferStreaming.streamBlob(
+        blob,
+        resp,
+        transferPool.get(),
+        () -> filesCounters.recordDownload(DownloadSource.INTERNAL, DownloadScope.SINGLE));
   }
 
   // --------------------------------------------------------------------------------------- shared

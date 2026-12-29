@@ -54,8 +54,10 @@ public class CollaborationLinkService {
     this.shareCascadeHelper = shareCascadeHelper;
   }
 
+  public record InvitationResult(Node node, boolean shareGranted) {}
+
   @Transactional
-  public Try<Node> createShareByInvitationId(String invitationId, String requesterId) {
+  public Try<InvitationResult> createShareByInvitationId(String invitationId, String requesterId) {
     return collaborationLinkRepository
         .getLinkByInvitationId(invitationId)
         .map(
@@ -65,7 +67,7 @@ public class CollaborationLinkService {
                     .map(
                         node -> {
                           if (NodeRules.isRoot(node)) {
-                            return Try.<Node>failure(
+                            return Try.<InvitationResult>failure(
                                 new NoSuchElementException(
                                     MessageFormat.format(
                                         "Node {0} cannot be shared", node.getId())));
@@ -77,11 +79,17 @@ public class CollaborationLinkService {
                             Optional<Share> optShare =
                                 shareRepository.getShare(
                                     collaborationLink.getNodeId(), requesterId);
+                            ACL linkPermissions = ACL.decode(collaborationLink.getPermissions());
+                            boolean shareChanged =
+                                optShare
+                                    .map(
+                                        share ->
+                                            !share.isDirect()
+                                                || !share.getPermissions().equals(linkPermissions))
+                                    .orElse(true);
 
                             if (optShare.isPresent()) {
-                              optShare
-                                  .get()
-                                  .setPermissions(ACL.decode(collaborationLink.getPermissions()));
+                              optShare.get().setPermissions(linkPermissions);
                               optShare.get().setDirect(true);
                               optShare.get().setCreatedViaLink(true);
                               shareRepository.updateShare(optShare.get());
@@ -98,7 +106,7 @@ public class CollaborationLinkService {
                               } catch (RuntimeException e) {
                                 // A concurrent click created the share and cascades it.
                                 if (ShareRepository.isUniqueViolation(e)) {
-                                  return Try.success(node);
+                                  return Try.success(new InvitationResult(node, false));
                                 }
                                 throw e;
                               }
@@ -111,8 +119,9 @@ public class CollaborationLinkService {
                                 requesterId,
                                 ACL.decode(collaborationLink.getPermissions()),
                                 Optional.empty());
+                            return Try.success(new InvitationResult(node, shareChanged));
                           }
-                          return Try.success(node);
+                          return Try.success(new InvitationResult(node, false));
                         })
                     .orElse(
                         Try.failure(

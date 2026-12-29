@@ -34,7 +34,7 @@ services {
         expose {
           paths = [
             {
-              path            = "/metrics",
+              path            = "/internal/metrics",
               local_path_port = 10000
               listener_port   = 21500
             }
