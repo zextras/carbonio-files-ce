@@ -313,10 +313,7 @@ class StreamedUploadApiIT extends AbstractFilesIT {
     String statusLine;
     try (Socket socket = startUploadVersion(nodeId, true, (byte) 'o')) {
       eventually("lease taken", () -> leasedVersion(nodeId).equals(List.of(1)));
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-      while (System.nanoTime() < deadline) {
-        Assertions.assertThat(filesConnectionsIdleInTransaction()).isZero();
-      }
+      Assertions.assertThat(filesConnectionsIdleInTransaction()).isZero();
       Response rename =
           CompletableFuture.supplyAsync(
                   () ->

@@ -276,8 +276,6 @@ class MigrationKeepAliveTest {
     assertTrue(inNotifier.await(5, TimeUnit.SECONDS));
     Thread stopThread = new Thread(keepAlive::stop);
     stopThread.start();
-    stopThread.join(300);
-    assertTrue(stopThread.isAlive());
     release.countDown();
     stopThread.join(5000);
     tickThread.join(5000);

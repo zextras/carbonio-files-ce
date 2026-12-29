@@ -31,6 +31,7 @@ import java.util.Base64;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ class LongBlobOperationsTransferPoolTest {
   static final AtomicInteger DESTROYED = new AtomicInteger();
   static final AtomicInteger BEAN_CREATED = new AtomicInteger();
   static final AtomicInteger BEAN_PRE_DESTROY = new AtomicInteger();
+  static final Object LIFECYCLE_EVENT = new Object();
   static final ConcurrentLinkedQueue<String> INITIALIZED_ON = new ConcurrentLinkedQueue<>();
   static final ConcurrentLinkedQueue<String> DESTROYED_ON = new ConcurrentLinkedQueue<>();
 
@@ -72,6 +74,7 @@ class LongBlobOperationsTransferPoolTest {
     @PreDestroy
     void preDestroy() {
       BEAN_PRE_DESTROY.incrementAndGet();
+      signalLifecycleEvent();
     }
   }
 
@@ -88,6 +91,7 @@ class LongBlobOperationsTransferPoolTest {
     void destroyed(@Observes @Destroyed(RequestScoped.class) Object event) {
       DESTROYED.incrementAndGet();
       DESTROYED_ON.add(Thread.currentThread().getName());
+      signalLifecycleEvent();
     }
   }
 
@@ -151,17 +155,28 @@ class LongBlobOperationsTransferPoolTest {
         .getString("nodeId");
   }
 
-  private static void awaitRequestContextsDestroyed() {
-    long deadline = System.nanoTime() + 5_000_000_000L;
-    while (System.nanoTime() < deadline
-        && (DESTROYED.get() < INITIALIZED.get() || BEAN_PRE_DESTROY.get() < BEAN_CREATED.get())) {
-      Thread.onSpinWait();
+  private static void signalLifecycleEvent() {
+    synchronized (LIFECYCLE_EVENT) {
+      LIFECYCLE_EVENT.notifyAll();
+    }
+  }
+
+  private static void awaitRequestContextsDestroyed() throws InterruptedException {
+    long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+    synchronized (LIFECYCLE_EVENT) {
+      while (DESTROYED.get() < INITIALIZED.get() || BEAN_PRE_DESTROY.get() < BEAN_CREATED.get()) {
+        long remaining = TimeUnit.NANOSECONDS.toMillis(giveUp - System.nanoTime());
+        if (remaining <= 0) {
+          return;
+        }
+        LIFECYCLE_EVENT.wait(remaining);
+      }
     }
   }
 
   private record Lifecycle(int initialized, int destroyed, int beans, int preDestroyed) {}
 
-  private static Lifecycle lifecycleOf(Runnable request) {
+  private static Lifecycle lifecycleOf(Runnable request) throws InterruptedException {
     awaitRequestContextsDestroyed();
     int i = INITIALIZED.get();
     int d = DESTROYED.get();
@@ -177,7 +192,7 @@ class LongBlobOperationsTransferPoolTest {
   }
 
   @Test
-  void aMultiRootCopyNodesRunsEntirelyOnATransferThreadWithOneRequestContext() {
+  void aMultiRootCopyNodesRunsEntirelyOnATransferThreadWithOneRequestContext() throws Exception {
     String source = createFolder("copy-source");
     String destination = createFolder("copy-destination");
     recordResolverThreads();
@@ -219,7 +234,7 @@ class LongBlobOperationsTransferPoolTest {
   }
 
   @Test
-  void cloneVersionRunsEntirelyOnATransferThreadWithOneRequestContext() {
+  void cloneVersionRunsEntirelyOnATransferThreadWithOneRequestContext() throws Exception {
     String file = createFile("clone.txt", "v1");
     RestAssured.given()
         .header("NodeId", file)
@@ -269,7 +284,7 @@ class LongBlobOperationsTransferPoolTest {
   }
 
   @Test
-  void aFailingLongOperationStillDestroysTheRequestContextOnce() {
+  void aFailingLongOperationStillDestroysTheRequestContextOnce() throws Exception {
     Response[] response = new Response[1];
 
     Lifecycle lifecycle =
