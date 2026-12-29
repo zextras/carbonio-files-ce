@@ -1,3 +1,9 @@
+## [3.1.0](https://github.com/zextras/carbonio-files-ce/compare/v3.0.26...v3.1.0) (2026-12-29)
+
+### Features
+
+* [CO-5084] expose Files usage and operation metrics ([#380](https://github.com/zextras/carbonio-files-ce/issues/380)) ([2961c8c](https://github.com/zextras/carbonio-files-ce/commit/2961c8c999544486816c1f994467c3fb3d6e2128))
+
 ## [3.0.26](https://github.com/zextras/carbonio-files-ce/compare/v3.0.25...v3.0.26) (2026-12-28)
 
 ## [3.0.25](https://github.com/zextras/carbonio-files-ce/compare/v3.0.24...v3.0.25) (2026-12-27)
