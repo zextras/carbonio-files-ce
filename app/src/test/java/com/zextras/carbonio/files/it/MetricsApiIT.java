@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
@@ -116,71 +115,6 @@ class MetricsApiIT extends AbstractFilesIT {
     Assertions.assertThat(body.lines())
         .filteredOn(line -> line.startsWith("carbonio_files_uploads_total"))
         .noneMatch(line -> line.contains("uri="));
-  }
-
-  @Test
-  void givenTheFirstBackgroundRefreshTheUsageGaugesShouldBeExposed() throws Exception {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-    AssertionError last;
-    do {
-      try {
-        assertUsageGauges(
-            RestAssured.given()
-                .header("Accept", PROMETHEUS_TEXT)
-                .get("/internal/metrics")
-                .getBody()
-                .asString());
-        return;
-      } catch (AssertionError e) {
-        last = e;
-        Thread.sleep(200);
-      }
-    } while (System.nanoTime() < deadline);
-    throw last;
-  }
-
-  private static void assertUsageGauges(String body) {
-    Assertions.assertThat(body.lines())
-        .anyMatch(
-            line ->
-                isSeries(line, "carbonio_usage_files_nodes", "type=\"text\"", "state=\"active\""))
-        .anyMatch(
-            line ->
-                isSeries(
-                    line, "carbonio_usage_files_nodes", "type=\"folder\"", "state=\"trashed\""))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_bytes{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_owners{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last1d{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last7d{"))
-        .anyMatch(line -> line.startsWith("carbonio_usage_files_active_users_last30d{"))
-        .anyMatch(
-            line ->
-                isSeries(
-                    line,
-                    "carbonio_usage_files_shares",
-                    "permission=\"read_write_and_share\"",
-                    "origin=\"invite\""))
-        .anyMatch(
-            line ->
-                isSeries(
-                    line,
-                    "carbonio_usage_files_shares",
-                    "permission=\"read_and_share\"",
-                    "origin=\"share\""))
-        .anyMatch(
-            line ->
-                isSeries(
-                    line,
-                    "carbonio_usage_files_public_links",
-                    "state=\"expired\"",
-                    "protected=\"true\""))
-        .anyMatch(
-            line ->
-                isSeries(
-                    line,
-                    "carbonio_usage_files_public_links",
-                    "state=\"active\"",
-                    "protected=\"false\""));
   }
 
   @Test

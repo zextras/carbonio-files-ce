@@ -98,6 +98,8 @@ class FilesUsageGaugesTest {
     long bytesBefore = suppliers.value("carbonio.usage.files.bytes").longValue();
     long ownersBefore = suppliers.value("carbonio.usage.files.owners").longValue();
     long activeBefore = suppliers.value("carbonio.usage.files.active.users.last30d").longValue();
+    long active1dBefore = suppliers.value("carbonio.usage.files.active.users.last1d").longValue();
+    long active7dBefore = suppliers.value("carbonio.usage.files.active.users.last7d").longValue();
     Map<Map<String, String>, Long> sharesBefore =
         suppliers.rowsByTags("carbonio.usage.files.shares");
     Map<Map<String, String>, Long> linksBefore =
@@ -188,6 +190,10 @@ class FilesUsageGaugesTest {
         .isEqualTo(ownersBefore + 2);
     Assertions.assertThat(suppliers.value("carbonio.usage.files.active.users.last30d").longValue())
         .isEqualTo(activeBefore + 1);
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.active.users.last7d").longValue())
+        .isEqualTo(active7dBefore + 1);
+    Assertions.assertThat(suppliers.value("carbonio.usage.files.active.users.last1d").longValue())
+        .isEqualTo(active1dBefore + 1);
     Map<Map<String, String>, Long> shares = suppliers.rowsByTags("carbonio.usage.files.shares");
     Assertions.assertThat(shares).hasSize(8);
     Assertions.assertThat(delta(shares, sharesBefore, "permission", "origin", "read_only", "share"))

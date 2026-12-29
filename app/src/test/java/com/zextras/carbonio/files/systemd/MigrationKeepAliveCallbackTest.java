@@ -15,11 +15,9 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
 import org.flywaydb.core.internal.exception.FlywayMigrateException;
@@ -60,21 +58,33 @@ class MigrationKeepAliveCallbackTest {
         .load();
   }
 
-  private static CompletableFuture<Boolean> watchForThread(AtomicBoolean done) {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          boolean seen = false;
-          while (!done.get()) {
-            seen |= !keepAliveThreads().isEmpty();
-            try {
-              Thread.sleep(25);
-            } catch (InterruptedException e) {
-              Thread.currentThread().interrupt();
-              return seen;
-            }
-          }
-          return seen;
-        });
+  private static final class ThreadProbe implements Callback {
+
+    private volatile boolean seen;
+
+    @Override
+    public boolean supports(Event event, Context context) {
+      return event == Event.BEFORE_EACH_MIGRATE;
+    }
+
+    @Override
+    public boolean canHandleInTransaction(Event event, Context context) {
+      return true;
+    }
+
+    @Override
+    public void handle(Event event, Context context) {
+      seen |= !keepAliveThreads().isEmpty();
+    }
+
+    @Override
+    public String getCallbackName() {
+      return "ZThreadProbe";
+    }
+
+    boolean seen() {
+      return seen;
+    }
   }
 
   @Test
@@ -82,55 +92,48 @@ class MigrationKeepAliveCallbackTest {
       throws Exception {
     DataSource dataSource = PostgresTestDatabases.create(postgres);
     Files.writeString(
-        dir.resolve("V1__sleep.sql"), "CREATE TABLE keepalive_a (id int);\nSELECT pg_sleep(4);\n");
+        dir.resolve("V1__pid.sql"),
+        "CREATE TABLE migration_backend AS SELECT pg_backend_pid() AS pid;\n");
     MigrationKeepAliveCallback callback = new MigrationKeepAliveCallback(() -> null);
-    CompletableFuture<Void> migration =
-        CompletableFuture.runAsync(() -> flyway(dataSource, dir, callback).migrate());
+    ThreadProbe probe = new ThreadProbe();
 
-    long sleeperPid = -1;
-    boolean threadSeen = false;
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    Flyway.configure()
+        .dataSource(dataSource)
+        .locations("filesystem:" + dir)
+        .callbacks(callback, probe)
+        .load()
+        .migrate();
+
+    long migrationPid;
     try (Connection connection = dataSource.getConnection();
-        Statement statement = connection.createStatement()) {
-      while (sleeperPid < 0 && System.nanoTime() < deadline) {
-        try (ResultSet rs =
-            statement.executeQuery(
-                "SELECT pid FROM pg_stat_activity WHERE query LIKE '%pg_sleep(4)%'"
-                    + " AND pid <> pg_backend_pid() AND state = 'active'")) {
-          if (rs.next()) {
-            sleeperPid = rs.getLong(1);
-          }
-        }
-        threadSeen |= !keepAliveThreads().isEmpty();
-        Thread.sleep(50);
-      }
+        Statement statement = connection.createStatement();
+        ResultSet rs = statement.executeQuery("SELECT pid FROM migration_backend")) {
+      rs.next();
+      migrationPid = rs.getLong(1);
     }
-    migration.get(30, TimeUnit.SECONDS);
-
-    assertThat(sleeperPid).isPositive().isEqualTo(callback.backendPid());
-    assertThat(threadSeen).isTrue();
+    assertThat(migrationPid).isPositive().isEqualTo(callback.backendPid());
+    assertThat(probe.seen()).isTrue();
     assertThat(keepAliveThreads()).isEmpty();
   }
 
   @Test
   void threadIsAliveWhileTheMigrationRunsAndStoppedWhenItFails(@TempDir Path dir) throws Exception {
     DataSource dataSource = PostgresTestDatabases.create(postgres);
-    Files.writeString(
-        dir.resolve("V1__bad.sql"),
-        "SELECT pg_sleep(2);\nSELECT * FROM table_that_does_not_exist;\n");
-    AtomicBoolean done = new AtomicBoolean();
-    CompletableFuture<Boolean> threadSeen = watchForThread(done);
+    Files.writeString(dir.resolve("V1__bad.sql"), "SELECT * FROM table_that_does_not_exist;\n");
+    ThreadProbe probe = new ThreadProbe();
 
-    try {
-      assertThatThrownBy(
-              () -> flyway(dataSource, dir, new MigrationKeepAliveCallback(() -> null)).migrate())
-          .isInstanceOf(FlywayMigrateException.class)
-          .hasMessageContaining("table_that_does_not_exist");
-    } finally {
-      done.set(true);
-    }
+    assertThatThrownBy(
+            () ->
+                Flyway.configure()
+                    .dataSource(dataSource)
+                    .locations("filesystem:" + dir)
+                    .callbacks(new MigrationKeepAliveCallback(() -> null), probe)
+                    .load()
+                    .migrate())
+        .isInstanceOf(FlywayMigrateException.class)
+        .hasMessageContaining("table_that_does_not_exist");
 
-    assertThat(threadSeen.get(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(probe.seen()).isTrue();
     assertThat(keepAliveThreads()).isEmpty();
   }
 
