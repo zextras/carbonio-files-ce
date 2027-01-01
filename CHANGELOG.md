@@ -1,3 +1,5 @@
+## [3.1.1](https://github.com/zextras/carbonio-files-ce/compare/v3.1.0...v3.1.1) (2027-01-01)
+
 ## [3.1.0](https://github.com/zextras/carbonio-files-ce/compare/v3.0.26...v3.1.0) (2026-12-29)
 
 ### Features
